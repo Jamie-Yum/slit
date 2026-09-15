@@ -2199,7 +2199,7 @@ async function loadSongsong(){
   try{
     const[r1,r2]=await Promise.all([
       sb.from('slit_songsong_logs').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}),
-      sb.from('slit_songsong_bucket').select('*').order('created_at',{ascending:true})
+      sb.from('slit_songsong_bucket').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true})
     ]);
     songsongLogs=r1.data||[];
     songsongBucket=r2.data||[];
@@ -2227,9 +2227,10 @@ function renderSongsong(){
     if(!songsongBucket.length){
       bl.innerHTML=`<div class="empty"><div class="empty-text">함께 하고 싶은 것들을 추가해보세요</div></div>`;
     } else {
-      bl.innerHTML=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px 14px;">`+
-        songsongBucket.map(b=>`
-          <div class="songsong-bucket-item">
+      bl.innerHTML=`<div id="songsongBucketContainer" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px 14px;">`+
+        songsongBucket.map((b,i)=>`
+          <div class="songsong-bucket-item" id="ssbItem-${i}" data-idx="${i}">
+            <span class="task-drag-handle" onmousedown="ssbDragStart(event,${i})" ontouchstart="ssbDragStart(event,${i})" style="cursor:grab;color:var(--text3);font-size:16px;padding:0 6px;flex-shrink:0;">⠿</span>
             <button class="songsong-bucket-check${b.done?' done':''}" onclick="toggleSongsongBucket('${b.id}',${b.done})"></button>
             <span class="songsong-bucket-text${b.done?' done':''}" onclick="openSongsongBucketModal('${b.id}')" style="cursor:pointer;">${b.title}</span>
           </div>`).join('')+`</div>`;
@@ -2319,6 +2320,62 @@ async function deleteSongsongBucketFromModal(){
   await loadSongsong();
   renderSongsong();
   showToast('삭제되었습니다');
+}
+
+// 버킷리스트 드래그
+let ssbDragIdx=null,ssbFloatEl=null,ssbStartY=0,ssbListEl=null;
+function ssbDragStart(e,i){
+  ssbDragIdx=i;
+  const item=document.getElementById('ssbItem-'+i);
+  ssbListEl=item.parentElement;
+  const rect=item.getBoundingClientRect();
+  ssbFloatEl=item.cloneNode(true);
+  ssbFloatEl.classList.add('drag-floating');
+  ssbFloatEl.style.top=rect.top+'px';
+  ssbFloatEl.style.left=rect.left+'px';
+  ssbFloatEl.style.width=rect.width+'px';
+  ssbFloatEl.style.margin='0';
+  document.body.appendChild(ssbFloatEl);
+  item.classList.add('dragging');
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  ssbStartY=clientY-rect.top;
+  document.addEventListener('touchmove',ssbMove,{passive:false});
+  document.addEventListener('touchend',ssbEnd);
+  document.addEventListener('mousemove',ssbMove);
+  document.addEventListener('mouseup',ssbEnd);
+}
+function ssbMove(e){
+  if(ssbDragIdx===null)return;
+  e.preventDefault();
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  if(ssbFloatEl) ssbFloatEl.style.top=(clientY-ssbStartY)+'px';
+  const items=[...ssbListEl.querySelectorAll('.songsong-bucket-item:not(.dragging)')];
+  items.forEach(el=>el.classList.remove('drag-over'));
+  let targetIdx=null;
+  for(let i=0;i<items.length;i++){
+    const r=items[i].getBoundingClientRect();
+    if(clientY<r.top+r.height/2){items[i].classList.add('drag-over');targetIdx=parseInt(items[i].dataset.idx);break;}
+  }
+  if(ssbFloatEl) ssbFloatEl._targetIdx=targetIdx;
+}
+async function ssbEnd(){
+  document.removeEventListener('touchmove',ssbMove);
+  document.removeEventListener('touchend',ssbEnd);
+  document.removeEventListener('mousemove',ssbMove);
+  document.removeEventListener('mouseup',ssbEnd);
+  const targetIdx=ssbFloatEl?ssbFloatEl._targetIdx:null;
+  if(ssbFloatEl){ssbFloatEl.remove();ssbFloatEl=null;}
+  ssbListEl&&ssbListEl.querySelectorAll('.songsong-bucket-item').forEach(el=>el.classList.remove('drag-over','dragging'));
+  if(ssbDragIdx===null){ssbDragIdx=null;return;}
+  const from=ssbDragIdx; ssbDragIdx=null;
+  if(targetIdx===null||targetIdx===from){return;}
+  const arr=[...songsongBucket];
+  const [moved]=arr.splice(from,1);
+  const insertAt=targetIdx>from?targetIdx-1:targetIdx;
+  arr.splice(insertAt,0,moved);
+  songsongBucket=arr;
+  renderSongsong();
+  await Promise.all(arr.map((b,i)=>sb.from('slit_songsong_bucket').update({order_index:i}).eq('id',b.id)));
 }
 
 async function toggleSongsongBucket(id,currentDone){
