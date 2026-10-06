@@ -1554,6 +1554,26 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 
       <!-- 송송 -->
       <div id="gardenSongsong" style="display:none;">
+        <!-- 달력 -->
+        <div id="songsongCalendar" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <button onclick="ssCal(-1)" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:20px;padding:2px 8px;line-height:1;">‹</button>
+            <span id="ssCalTitle" style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--text);letter-spacing:0.06em;"></span>
+            <button onclick="ssCal(1)" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:20px;padding:2px 8px;line-height:1;">›</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--border);margin-bottom:0;">
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--accent);padding:5px 0;">일</div>
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--text3);padding:5px 0;">월</div>
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--text3);padding:5px 0;">화</div>
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--text3);padding:5px 0;">수</div>
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--text3);padding:5px 0;">목</div>
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--text3);padding:5px 0;">금</div>
+            <div style="text-align:center;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--accent2,#e55);padding:5px 0;">토</div>
+          </div>
+          <div id="ssCalGrid" style="display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--border);border-left:1px solid var(--border);"></div>
+        </div>
+        <!-- 달력 선택 상세 -->
+        <div id="ssCalDetail" style="display:none;background:var(--accent-bg);border:1.5px solid var(--accent);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:20px;"></div>
         <!-- 함께한 날 -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div class="section-title" style="margin:0;">💑 함께한 날</div>
@@ -1566,6 +1586,12 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
           <button class="btn btn-ghost btn-sm" onclick="openSongsongBucketModal()">+ 추가</button>
         </div>
         <div id="songsongBucketList"></div>
+        <!-- 송송이 추천해준 것 -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;margin-top:24px;">
+          <div class="section-title" style="margin:0;">⭐ 송송이 추천</div>
+          <button class="btn btn-ghost btn-sm" onclick="openSongsongRecoModal()">+ 추가</button>
+        </div>
+        <div id="songsongRecoList"></div>
       </div>
 
     </div>
@@ -2192,22 +2218,97 @@ async function deleteHappiness(){
 }
 
 // ── 송송 ──
-let songsongLogs=[], songsongBucket=[];
-let editSongsongId=null, editSongsongBucketId=null;
+let songsongLogs=[], songsongBucket=[], songsongReco=[];
+let editSongsongId=null, editSongsongBucketId=null, editSongsongRecoId=null;
 let songsongDraftItems=[];
 
 async function loadSongsong(){
   try{
-    const[r1,r2]=await Promise.all([
+    const[r1,r2,r3]=await Promise.all([
       sb.from('slit_songsong_logs').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}),
-      sb.from('slit_songsong_bucket').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true})
+      sb.from('slit_songsong_bucket').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true}),
+      sb.from('slit_songsong_recommend').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true})
     ]);
     songsongLogs=r1.data||[];
     songsongBucket=r2.data||[];
-  }catch(e){songsongLogs=[];songsongBucket=[];}
+    songsongReco=r3.data||[];
+  }catch(e){songsongLogs=[];songsongBucket=[];songsongReco=[];}
+}
+
+let ssCalYear=new Date().getFullYear(), ssCalMonth=new Date().getMonth(), ssCalSelected=null;
+function ssCal(delta){
+  ssCalMonth+=delta;
+  if(ssCalMonth<0){ssCalMonth=11;ssCalYear--;}
+  if(ssCalMonth>11){ssCalMonth=0;ssCalYear++;}
+  ssCalSelected=null;
+  renderSongsongCal();
+}
+function ssCalSelect(dateStr){
+  ssCalSelected=ssCalSelected===dateStr?null:dateStr;
+  renderSongsongCal();
+  const detail=document.getElementById('ssCalDetail');
+  if(!detail)return;
+  if(!ssCalSelected){detail.style.display='none';return;}
+  const log=songsongLogs.find(s=>s.date<=ssCalSelected&&(!s.end_date||s.end_date>=ssCalSelected))||songsongLogs.find(s=>s.date===ssCalSelected);
+  if(!log){detail.style.display='none';return;}
+  const dow='일월화수목금토'.charAt(new Date(log.date).getDay());
+  const dowEnd=log.end_date&&log.end_date!==log.date?'일월화수목금토'.charAt(new Date(log.end_date).getDay()):null;
+  const items=log.content?log.content.split('\n').filter(x=>x.trim()):[];
+  detail.style.display='block';
+  detail.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);">${dowEnd?`${log.date} ${dow} ~ ${log.end_date} ${dowEnd}`:`${log.date} ${dow}`}</span>
+        ${log.location?`<span style="font-family:var(--sans);font-size:11px;font-weight:700;color:var(--accent);background:rgba(18,80,240,0.12);padding:2px 8px;border-radius:20px;">${log.location}</span>`:''}
+      </div>
+      <button onclick="openSongsongModal('${log.id}')" style="background:none;border:1px solid var(--accent);border-radius:var(--radius);color:var(--accent);font-family:var(--sans);font-size:11px;font-weight:600;padding:3px 10px;cursor:pointer;">수정</button>
+    </div>
+    <div>${items.map(line=>`<div style="display:flex;align-items:flex-start;gap:7px;margin-bottom:5px;"><span style="width:4px;height:4px;border-radius:50%;background:var(--accent);flex-shrink:0;margin-top:7px;"></span><span style="font-size:14px;color:var(--text);line-height:1.5;">${line}</span></div>`).join('')}</div>
+    ${log.conversation?`<div style="margin-top:12px;padding:10px 12px;background:rgba(18,80,240,0.06);border-left:3px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;"><div style="font-family:var(--sans);font-size:10px;font-weight:700;color:var(--accent);letter-spacing:0.04em;margin-bottom:4px;">💬 대화</div><div style="font-size:13px;color:var(--text2);line-height:1.65;white-space:pre-wrap;">${log.conversation}</div></div>`:''}
+  `;
+}
+function renderSongsongCal(){
+  const title=document.getElementById('ssCalTitle');
+  const grid=document.getElementById('ssCalGrid');
+  if(!title||!grid)return;
+  title.textContent=`${ssCalYear}.${String(ssCalMonth+1).padStart(2,'0')}`;
+  const logMap={};
+  songsongLogs.forEach(s=>{
+    logMap[s.date]=s;
+    if(s.end_date&&s.end_date!==s.date){
+      let cur=new Date(s.date); cur.setDate(cur.getDate()+1);
+      const end=new Date(s.end_date);
+      while(cur<=end){
+        const ds=cur.toISOString().slice(0,10);
+        if(!logMap[ds]) logMap[ds]={...s,_rangeOnly:true};
+        cur.setDate(cur.getDate()+1);
+      }
+    }
+  });
+  const today=new Date(); const todayStr=today.toISOString().slice(0,10);
+  const first=new Date(ssCalYear,ssCalMonth,1);
+  const startDay=first.getDay();
+  const daysInMonth=new Date(ssCalYear,ssCalMonth+1,0).getDate();
+  let cells='';
+  for(let i=0;i<startDay;i++){cells+=`<div style="border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-height:52px;box-sizing:border-box;"></div>`;}
+  for(let d=1;d<=daysInMonth;d++){
+    const dateStr=`${ssCalYear}-${String(ssCalMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const log=logMap[dateStr];
+    const isToday=dateStr===todayStr;
+    const isSelected=dateStr===ssCalSelected;
+    const dow=(startDay+d-1)%7;
+    const dayColor=dow===0?'var(--accent)':dow===6?'var(--accent2,#e55)':'var(--text)';
+    const locShort=log&&log.location?log.location.split(/[,，\s]/)[0].trim().slice(0,4):'';
+    cells+=`<div onclick="${log?`ssCalSelect('${dateStr}')`:''}" style="display:flex;flex-direction:column;align-items:center;padding:6px 2px 5px;cursor:${log?'pointer':'default'};background:${isSelected?'var(--accent-bg)':'none'};border-right:1px solid var(--border);border-bottom:1px solid var(--border);box-sizing:border-box;min-height:52px;">
+      <span style="font-family:var(--mono);font-size:12px;color:${isToday?'#fff':log?'var(--accent)':dayColor};font-weight:${isToday||log?'700':'400'};background:${isToday?'var(--accent)':'none'};width:24px;height:24px;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${d}</span>
+      ${locShort?`<span style="font-family:var(--sans);font-size:9px;color:var(--accent);font-weight:600;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;text-align:center;line-height:1.2;">${locShort}</span>`:`<span style="height:13px;display:block;"></span>`}
+    </div>`;
+  }
+  grid.innerHTML=cells;
 }
 
 function renderSongsong(){
+  renderSongsongCal();
   const el=document.getElementById('songsongList');
   if(el){
     if(!songsongLogs.length){
@@ -2216,10 +2317,11 @@ function renderSongsong(){
       el.innerHTML=songsongLogs.map(s=>`
         <div class="songsong-item" onclick="openSongsongModal('${s.id}')">
           <div class="songsong-item-top">
-            <span class="songsong-item-date">${s.date}</span>
+            <span class="songsong-item-date">${s.end_date&&s.end_date!==s.date?`${s.date} ${'일월화수목금토'.charAt(new Date(s.date).getDay())} ~ ${s.end_date} ${'일월화수목금토'.charAt(new Date(s.end_date).getDay())}`:`${s.date} ${'일월화수목금토'.charAt(new Date(s.date).getDay())}`}</span>
             ${s.location?`<span class="songsong-item-loc">${s.location}</span>`:''}
           </div>
           <div class="songsong-item-content">${s.content.split('\n').filter(x=>x.trim()).map(line=>`<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:2px;"><span style="width:4px;height:4px;border-radius:50%;background:var(--text3);flex-shrink:0;margin-top:7px;"></span><span>${line}</span></div>`).join('')}</div>
+          ${s.conversation?`<div style="margin-top:10px;padding:10px 12px;background:var(--surface2,var(--surface));border-left:3px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;"><div style="font-family:var(--sans);font-size:10px;font-weight:700;color:var(--accent);letter-spacing:0.04em;margin-bottom:4px;">💬 대화</div><div style="font-size:13px;color:var(--text2);line-height:1.65;white-space:pre-wrap;">${s.conversation}</div></div>`:''}
         </div>`).join('');
     }
   }
@@ -2237,18 +2339,48 @@ function renderSongsong(){
           </div>`).join('')+`</div>`;
     }
   }
+  const rl=document.getElementById('songsongRecoList');
+  if(rl){
+    if(!songsongReco.length){
+      rl.innerHTML=`<div class="empty"><div class="empty-text">송송이가 추천해준 것들을 기록해보세요</div></div>`;
+    } else {
+      rl.innerHTML=`<div id="songsongRecoContainer" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:4px 14px;">`+
+        songsongReco.map((r,i)=>`
+          <div class="songsong-bucket-item" id="ssrItem-${i}" data-idx="${i}">
+            <span class="task-drag-handle" onmousedown="ssrDragStart(event,${i})" ontouchstart="ssrDragStart(event,${i})" style="cursor:grab;color:var(--text3);font-size:16px;padding:0 6px;flex-shrink:0;">⠿</span>
+            <button class="songsong-bucket-check${r.done?' done':''}" onclick="toggleSongsongReco('${r.id}',${r.done})"></button>
+            <span class="songsong-bucket-text${r.done?' done':''}" onclick="openSongsongRecoModal('${r.id}')" style="cursor:pointer;">${r.title}</span>
+          </div>`).join('')+`</div>`;
+    }
+  }
 }
 
 function renderSongsongDraftItems(){
   const el=document.getElementById('songsongItemList');if(!el)return;
   if(!songsongDraftItems.length){el.innerHTML='';return;}
-  el.innerHTML=`<div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:4px;">`+
+  el.innerHTML=`<div id="ssdContainer" style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:4px;">`+
     songsongDraftItems.map((item,i)=>`
-      <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:${i<songsongDraftItems.length-1?'1px solid var(--border)':'none'};">
-        <span style="width:5px;height:5px;border-radius:50%;background:var(--accent);flex-shrink:0;"></span>
-        <span style="flex:1;font-size:14px;color:var(--text);">${item}</span>
+      <div id="ssdItem-${i}" data-idx="${i}" style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:${i<songsongDraftItems.length-1?'1px solid var(--border)':'none'};">
+        <span class="task-drag-handle" onmousedown="ssdDragStart(event,${i})" ontouchstart="ssdDragStart(event,${i})" style="cursor:grab;color:var(--text3);font-size:14px;padding:0 2px;flex-shrink:0;user-select:none;">⠿</span>
+        <span style="flex:1;font-size:14px;color:var(--text);cursor:text;" ondblclick="editSongsongItem(${i},this)">${item}</span>
         <button onclick="removeSongsongItem(${i})" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0 2px;opacity:0.5;line-height:1;">×</button>
       </div>`).join('')+`</div>`;
+}
+function editSongsongItem(i, span){
+  const val=songsongDraftItems[i];
+  const inp=document.createElement('input');
+  inp.value=val;
+  inp.style.cssText='flex:1;font-size:14px;color:var(--text);background:none;border:none;outline:none;border-bottom:1.5px solid var(--accent);padding:0;font-family:var(--sans);';
+  span.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  const commit=()=>{
+    const newVal=inp.value.trim();
+    if(newVal) songsongDraftItems[i]=newVal;
+    renderSongsongDraftItems();
+  };
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit();}if(e.key==='Escape'){renderSongsongDraftItems();}});
 }
 function addSongsongItem(){
   const inp=document.getElementById('songsongItemInput');
@@ -2263,18 +2395,91 @@ function removeSongsongItem(i){
   renderSongsongDraftItems();
 }
 
+// 무엇을 했나요 항목 드래그
+let ssdDragIdx=null,ssdFloatEl=null,ssdStartY=0,ssdContainerEl=null;
+function ssdDragStart(e,i){
+  ssdDragIdx=i;
+  const item=document.getElementById('ssdItem-'+i);
+  ssdContainerEl=item.parentElement;
+  const rect=item.getBoundingClientRect();
+  ssdFloatEl=item.cloneNode(true);
+  ssdFloatEl.classList.add('drag-floating');
+  ssdFloatEl.style.top=rect.top+'px';
+  ssdFloatEl.style.left=rect.left+'px';
+  ssdFloatEl.style.width=rect.width+'px';
+  ssdFloatEl.style.margin='0';
+  document.body.appendChild(ssdFloatEl);
+  item.style.opacity='0.3';
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  ssdStartY=clientY-rect.top;
+  document.addEventListener('touchmove',ssdMove,{passive:false});
+  document.addEventListener('touchend',ssdEnd);
+  document.addEventListener('mousemove',ssdMove);
+  document.addEventListener('mouseup',ssdEnd);
+}
+function ssdMove(e){
+  if(ssdDragIdx===null)return;
+  e.preventDefault();
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  if(ssdFloatEl) ssdFloatEl.style.top=(clientY-ssdStartY)+'px';
+  const items=[...ssdContainerEl.querySelectorAll('[id^="ssdItem-"]')].filter(el=>el.id!=='ssdItem-'+ssdDragIdx);
+  items.forEach(el=>el.style.borderTop='');
+  for(let i=0;i<items.length;i++){
+    const r=items[i].getBoundingClientRect();
+    if(clientY<r.top+r.height/2){items[i].style.borderTop='2px solid var(--accent)';break;}
+  }
+  if(ssdFloatEl) ssdFloatEl._clientY=clientY;
+}
+function ssdEnd(){
+  document.removeEventListener('touchmove',ssdMove);
+  document.removeEventListener('touchend',ssdEnd);
+  document.removeEventListener('mousemove',ssdMove);
+  document.removeEventListener('mouseup',ssdEnd);
+  const clientY=ssdFloatEl?ssdFloatEl._clientY:null;
+  if(ssdFloatEl){ssdFloatEl.remove();ssdFloatEl=null;}
+  const from=ssdDragIdx; ssdDragIdx=null;
+  if(from===null||clientY===null){renderSongsongDraftItems();return;}
+  const items=[...ssdContainerEl.querySelectorAll('[id^="ssdItem-"]')];
+  let toIdx=songsongDraftItems.length;
+  for(let i=0;i<items.length;i++){
+    if(parseInt(items[i].dataset.idx)===from) continue;
+    const r=items[i].getBoundingClientRect();
+    if(clientY<r.top+r.height/2){toIdx=parseInt(items[i].dataset.idx);break;}
+  }
+  const arr=[...songsongDraftItems];
+  const [moved]=arr.splice(from,1);
+  const insertAt=toIdx>from?toIdx-1:toIdx;
+  arr.splice(insertAt,0,moved);
+  songsongDraftItems=arr;
+  renderSongsongDraftItems();
+}
+
+function toggleSongsongSameDay(){
+  const same=document.getElementById('songsongSameDay').checked;
+  document.getElementById('songsongEndDateWrap').style.display=same?'none':'flex';
+  if(same) document.getElementById('songsongEndDate').value='';
+}
 function openSongsongModal(id){
   editSongsongId=id||null;
   document.getElementById('songsongModalTitle').textContent=id?'기록 수정':'함께한 날 기록';
   document.getElementById('songsongDeleteBtn').style.display=id?'':'none';
   if(id){
     const s=songsongLogs.find(x=>x.id===id);if(!s)return;
+    const isMultiDay=s.end_date&&s.end_date!==s.date;
     document.getElementById('songsongDate').value=s.date;
+    document.getElementById('songsongEndDate').value=s.end_date||'';
+    document.getElementById('songsongSameDay').checked=!isMultiDay;
+    document.getElementById('songsongEndDateWrap').style.display=isMultiDay?'flex':'none';
     document.getElementById('songsongLocation').value=s.location||'';
+    document.getElementById('songsongConversation').value=s.conversation||'';
     songsongDraftItems=s.content?s.content.split('\n').filter(x=>x.trim()):[];
   } else {
     document.getElementById('songsongDate').value=toDateStr(new Date());
+    document.getElementById('songsongEndDate').value='';
+    document.getElementById('songsongSameDay').checked=true;
+    document.getElementById('songsongEndDateWrap').style.display='none';
     document.getElementById('songsongLocation').value='';
+    document.getElementById('songsongConversation').value='';
     songsongDraftItems=[];
   }
   document.getElementById('songsongItemInput').value='';
@@ -2289,8 +2494,10 @@ async function saveSongsong(){
   const pending=document.getElementById('songsongItemInput').value.trim();
   if(pending) songsongDraftItems.push(pending);
   const content=songsongDraftItems.join('\n');
+  const endDate=document.getElementById('songsongEndDate').value||null;
+  const conversation=document.getElementById('songsongConversation').value.trim();
   if(!date||!content){showToast('날짜와 내용을 입력해주세요');return;}
-  const data={date,location,content};
+  const data={date,end_date:endDate,location,content,conversation};
   let res;
   if(editSongsongId){
     res=await sb.from('slit_songsong_logs').update(data).eq('id',editSongsongId);
@@ -2418,6 +2625,100 @@ async function deleteSongsongBucket(id){
   await sb.from('slit_songsong_bucket').delete().eq('id',id);
   await loadSongsong();
   renderSongsong();
+}
+
+// ── 송송 추천 ──
+function openSongsongRecoModal(id){
+  editSongsongRecoId=id||null;
+  const r=id?songsongReco.find(x=>x.id===id):null;
+  document.getElementById('songsongRecoModalTitle').textContent=id?'추천 수정':'추천 추가';
+  document.getElementById('songsongRecoInput').value=r?r.title:'';
+  document.getElementById('songsongRecoDeleteBtn').style.display=id?'':'none';
+  document.getElementById('songsongRecoModal').classList.add('open');
+  setTimeout(()=>document.getElementById('songsongRecoInput').focus(),100);
+}
+async function saveSongsongReco(){
+  const title=document.getElementById('songsongRecoInput').value.trim();
+  if(!title){showToast('내용을 입력해주세요');return;}
+  let res;
+  if(editSongsongRecoId){
+    res=await sb.from('slit_songsong_recommend').update({title}).eq('id',editSongsongRecoId);
+  } else {
+    const maxOrder=songsongReco.length?Math.max(...songsongReco.map(r=>r.order_index||0))+1:0;
+    res=await sb.from('slit_songsong_recommend').insert({title,done:false,order_index:maxOrder});
+  }
+  if(res.error){showToast('저장 실패: '+res.error.message);return;}
+  closeModal('songsongRecoModal');
+  await loadSongsong();
+  renderSongsong();
+  showToast(editSongsongRecoId?'수정되었습니다':'추가되었습니다 ⭐');
+}
+async function deleteSongsongRecoFromModal(){
+  if(!editSongsongRecoId)return;
+  if(!confirm('삭제할까요?'))return;
+  await sb.from('slit_songsong_recommend').delete().eq('id',editSongsongRecoId);
+  closeModal('songsongRecoModal');
+  await loadSongsong();
+  renderSongsong();
+  showToast('삭제되었습니다');
+}
+async function toggleSongsongReco(id,currentDone){
+  await sb.from('slit_songsong_recommend').update({done:!currentDone}).eq('id',id);
+  await loadSongsong();
+  renderSongsong();
+}
+
+// 추천 드래그
+let ssrDragIdx=null,ssrFloatEl=null,ssrStartY=0,ssrListEl=null;
+function ssrDragStart(e,i){
+  ssrDragIdx=i;
+  const item=document.getElementById('ssrItem-'+i);
+  ssrListEl=item.parentElement;
+  const rect=item.getBoundingClientRect();
+  ssrFloatEl=item.cloneNode(true);
+  ssrFloatEl.classList.add('drag-floating');
+  ssrFloatEl.style.top=rect.top+'px';ssrFloatEl.style.left=rect.left+'px';ssrFloatEl.style.width=rect.width+'px';ssrFloatEl.style.margin='0';
+  document.body.appendChild(ssrFloatEl);
+  item.classList.add('dragging');
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  ssrStartY=clientY-rect.top;
+  document.addEventListener('touchmove',ssrMove,{passive:false});
+  document.addEventListener('touchend',ssrEnd);
+  document.addEventListener('mousemove',ssrMove);
+  document.addEventListener('mouseup',ssrEnd);
+}
+function ssrMove(e){
+  if(ssrDragIdx===null)return;
+  e.preventDefault();
+  const clientY=e.touches?e.touches[0].clientY:e.clientY;
+  if(ssrFloatEl) ssrFloatEl.style.top=(clientY-ssrStartY)+'px';
+  const items=[...ssrListEl.querySelectorAll('.songsong-bucket-item:not(.dragging)')];
+  items.forEach(el=>el.classList.remove('drag-over'));
+  let targetIdx=null;
+  for(let i=0;i<items.length;i++){
+    const r=items[i].getBoundingClientRect();
+    if(clientY<r.top+r.height/2){items[i].classList.add('drag-over');targetIdx=parseInt(items[i].dataset.idx);break;}
+  }
+  if(ssrFloatEl) ssrFloatEl._targetIdx=targetIdx;
+}
+async function ssrEnd(){
+  document.removeEventListener('touchmove',ssrMove);
+  document.removeEventListener('touchend',ssrEnd);
+  document.removeEventListener('mousemove',ssrMove);
+  document.removeEventListener('mouseup',ssrEnd);
+  const targetIdx=ssrFloatEl?ssrFloatEl._targetIdx:null;
+  if(ssrFloatEl){ssrFloatEl.remove();ssrFloatEl=null;}
+  ssrListEl&&ssrListEl.querySelectorAll('.songsong-bucket-item').forEach(el=>el.classList.remove('drag-over','dragging'));
+  if(ssrDragIdx===null){ssrDragIdx=null;return;}
+  const from=ssrDragIdx; ssrDragIdx=null;
+  if(targetIdx===null||targetIdx===from){return;}
+  const arr=[...songsongReco];
+  const [moved]=arr.splice(from,1);
+  const insertAt=targetIdx>from?targetIdx-1:targetIdx;
+  arr.splice(insertAt,0,moved);
+  songsongReco=arr;
+  renderSongsong();
+  await Promise.all(arr.map((r,i)=>sb.from('slit_songsong_recommend').update({order_index:i}).eq('id',r.id)));
 }
 
 // ── 독서 칸반 ──
@@ -2847,7 +3148,8 @@ async function deleteExcerpt(id){
 }
 
 async function init() {
-  await loadAll(); await loadWaves(); await loadRoutines(); await loadVmv(); await loadWork(); await loadBeingExtras(); await loadLearn(); await loadPersonalPlans(); await loadWorkPlans(); await loadHappiness(); await loadSongsong(); await loadBooks(); await loadPortfolio(); await loadQReviews(); startClock(); renderToday(); renderStats(); initMemo(); initVmvSublabels();
+  startClock();
+  await loadAll(); await loadWaves(); await loadRoutines(); await loadVmv(); await loadWork(); await loadBeingExtras(); await loadLearn(); await loadPersonalPlans(); await loadWorkPlans(); await loadHappiness(); await loadSongsong(); await loadBooks(); await loadPortfolio(); await loadQReviews(); renderToday(); renderStats(); initMemo(); initVmvSublabels();
 }
 async function loadAll() {
   try {
@@ -4228,6 +4530,7 @@ function renderPersonalPlanList(type){
     <div class="work-plan-item">
       <button class="work-plan-check ${it.done?'done':''}" onclick="togglePersonalPlanItem('${type}',${i})"></button>
       <span class="work-plan-item-text ${it.done?'done':''}" ondblclick="editPersonalPlanItem('${type}',${i})">${it.text}</span>
+      <button style="color:var(--text3);font-size:13px;background:none;border:none;cursor:pointer;padding:0 3px;opacity:0.6;" onclick="editPersonalPlanItem('${type}',${i})">✎</button>
       <button class="plan-move-btn" onclick="movePersonalPlanItem('${type}',${i},-1)" ${i===0?'disabled':''}>↑</button>
       <button class="plan-move-btn" onclick="movePersonalPlanItem('${type}',${i},1)" ${i===items.length-1?'disabled':''}>↓</button>
       <button class="work-plan-item-del" onclick="deletePersonalPlanItem('${type}',${i})">×</button>
@@ -4630,6 +4933,7 @@ function renderWorkPlanList(type){
     <div class="work-plan-item">
       <button class="work-plan-check ${it.done?'done':''}" onclick="toggleWorkPlanItem('${type}',${i})"></button>
       <span class="work-plan-item-text ${it.done?'done':''}" ondblclick="editWorkPlanItem('${type}',${i})">${it.text}</span>
+      <button style="color:var(--text3);font-size:13px;background:none;border:none;cursor:pointer;padding:0 3px;opacity:0.6;" onclick="editWorkPlanItem('${type}',${i})">✎</button>
       <button class="plan-move-btn" onclick="moveWorkPlanItem('${type}',${i},-1)" ${i===0?'disabled':''}>↑</button>
       <button class="plan-move-btn" onclick="moveWorkPlanItem('${type}',${i},1)" ${i===items.length-1?'disabled':''}>↓</button>
       <button class="work-plan-item-del" onclick="deleteWorkPlanItem('${type}',${i})">×</button>
@@ -9693,8 +9997,18 @@ init();
     <div class="modal-handle"></div>
     <div class="modal-title" id="songsongModalTitle">함께한 날 기록</div>
     <div class="form-group">
-      <label class="form-label">날짜</label>
-      <input class="form-input" type="date" id="songsongDate">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <label class="form-label" style="margin:0;">날짜</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-family:var(--sans);font-size:12px;color:var(--text2);">
+          <input type="checkbox" id="songsongSameDay" onchange="toggleSongsongSameDay()" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;">
+          당일
+        </label>
+      </div>
+      <input class="form-input" type="date" id="songsongDate" style="margin-bottom:6px;">
+      <div id="songsongEndDateWrap" style="display:flex;align-items:center;gap:8px;">
+        <span style="font-family:var(--mono);font-size:12px;color:var(--text3);flex-shrink:0;">~</span>
+        <input class="form-input" type="date" id="songsongEndDate" style="flex:1;">
+      </div>
     </div>
     <div class="form-group">
       <label class="form-label">장소</label>
@@ -9707,6 +10021,10 @@ init();
         <input class="form-input" type="text" id="songsongItemInput" placeholder="항목 추가 후 Enter" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();addSongsongItem();}">
         <button class="btn btn-ghost btn-sm" onclick="addSongsongItem()" style="flex-shrink:0;">+ 추가</button>
       </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">대화 내용</label>
+      <textarea class="form-input" id="songsongConversation" placeholder="나눈 이야기를 기록해보세요" style="min-height:90px;resize:vertical;line-height:1.6;"></textarea>
     </div>
     <div class="modal-actions">
       <button class="btn btn-danger btn-sm" id="songsongDeleteBtn" onclick="deleteSongsong()" style="display:none;">삭제</button>
@@ -9731,6 +10049,24 @@ init();
       <div style="flex:1;"></div>
       <button class="btn btn-ghost" onclick="closeModal('songsongBucketModal')">취소</button>
       <button class="btn btn-primary" onclick="saveSongsongBucket()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- SONGSONG RECO MODAL -->
+<div class="work-modal-overlay" id="songsongRecoModal">
+  <div class="work-modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="songsongRecoModalTitle">추천 추가</div>
+    <div class="form-group">
+      <label class="form-label">추천해준 것</label>
+      <input class="form-input" type="text" id="songsongRecoInput" placeholder="송송이가 추천해준 것은?" onkeydown="if(event.key==='Enter')saveSongsongReco()">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" id="songsongRecoDeleteBtn" onclick="deleteSongsongRecoFromModal()" style="display:none;">삭제</button>
+      <div style="flex:1;"></div>
+      <button class="btn btn-ghost" onclick="closeModal('songsongRecoModal')">취소</button>
+      <button class="btn btn-primary" onclick="saveSongsongReco()">저장</button>
     </div>
   </div>
 </div>
