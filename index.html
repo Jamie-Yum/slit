@@ -5563,13 +5563,13 @@ function openLearnCourseModal(id){
     document.getElementById('learnCourseTotalClasses').value=c?c.total_classes:'';
     document.getElementById('learnCourseStartDate').value=c?.start_date||'';
     document.getElementById('learnCourseEndDate').value=c?.end_date||'';
-    selectCourseType(c?.course_type||'classes');
+    selectCourseType(c?.course_type||'period');
   } else {
     document.getElementById('learnCourseTitle').value='';
     document.getElementById('learnCourseTotalClasses').value='';
     document.getElementById('learnCourseStartDate').value='';
     document.getElementById('learnCourseEndDate').value='';
-    selectCourseType('classes');
+    selectCourseType('period');
   }
   document.getElementById('learnCourseModal').classList.add('open');
 }
