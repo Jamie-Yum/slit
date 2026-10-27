@@ -6730,7 +6730,7 @@ function renderWorkSteps(){
         :`<div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
           <div style="display:flex;align-items:center;gap:6px;">
             <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
-            <span class="step-check-label ${c.done?'done':''}" style="flex:1;">${c.text}</span>
+            <span class="step-check-label ${c.done?'done':''}" style="flex:1;outline:none;min-width:0;" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
             <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
               ${c.due_date?`<span style="font-family:var(--mono);font-size:9px;color:var(--text3);">${c.due_date.slice(5).replace('-','/')}</span>`:''}
               ${c.duration_minutes?`<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">${c.duration_minutes}분</span>`:''}
@@ -6762,6 +6762,15 @@ function calcDur(st,et){
   const[sh,sm]=st.split(':').map(Number);
   const[eh,em]=et.split(':').map(Number);
   return Math.round((eh*60+em)-(sh*60+sm));
+}
+
+async function saveCheckEdit(event,stepId,idx){
+  const s=wSteps.find(x=>x.id===stepId);if(!s)return;
+  const text=event.target.textContent.trim();
+  if(!text){event.target.textContent=s.checklist[idx].text;return;}
+  if(text===s.checklist[idx].text) return;
+  s.checklist[idx].text=text;
+  await sb.from('slit_work_steps').update({checklist:s.checklist}).eq('id',stepId);
 }
 
 async function addCheckInline(event,stepId){
