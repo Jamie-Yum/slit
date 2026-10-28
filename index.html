@@ -6673,7 +6673,7 @@ function renderWorkSteps(){
   const el=document.getElementById('workStepList');if(!el)return;
   const steps=wSteps.filter(s=>s.step_date===wStepDate);
   if(!steps.length){
-    el.innerHTML=`<div class="empty"><div class="empty-icon">◻</div><div class="empty-text">이 날의 Step이 없어요</div></div>`;
+    autoCreateWorkStep();
     return;
   }
   el.innerHTML=steps.map(s=>{
@@ -6758,6 +6758,13 @@ function calcDur(st,et){
   const[sh,sm]=st.split(':').map(Number);
   const[eh,em]=et.split(':').map(Number);
   return Math.round((eh*60+em)-(sh*60+sm));
+}
+
+async function autoCreateWorkStep(){
+  const el=document.getElementById('workStepList');
+  if(el) el.innerHTML='';
+  const {data}=await sb.from('slit_work_steps').insert({step_date:wStepDate,checklist:[]}).select().single();
+  if(data){wSteps.push(data);renderWorkSteps();}
 }
 
 async function saveCheckEdit(event,stepId,idx){
