@@ -1075,6 +1075,7 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
           <span style="font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0.06em;text-transform:uppercase;">☀ 기상 시간</span>
           <div style="display:flex;align-items:center;gap:6px;">
             <input type="time" id="wakeupTimeInput" style="font-family:var(--mono);font-size:13px;border:1px solid var(--border2);border-radius:var(--radius);padding:3px 8px;background:var(--surface);color:var(--text);display:none;">
+            <button id="wakeupSaveBtn" onclick="saveWakeupInputVal()" style="font-family:var(--sans);font-size:11px;font-weight:700;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);padding:4px 10px;cursor:pointer;display:none;">저장</button>
             <button id="wakeupNowBtn" onclick="recordWakeupNow()" style="font-family:var(--sans);font-size:11px;font-weight:700;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);padding:4px 12px;cursor:pointer;">지금</button>
             <button onclick="toggleWakeupInput()" style="font-family:var(--sans);font-size:11px;font-weight:600;background:none;border:1px solid var(--border2);border-radius:var(--radius);padding:4px 10px;cursor:pointer;color:var(--text2);">직접 입력</button>
           </div>
@@ -2773,16 +2774,26 @@ async function recordWakeupNow(){
   const t=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
   await saveWakeupTime(new Date().toISOString().slice(0,10),t+':00');
 }
+async function saveWakeupInputVal(){
+  const inp=document.getElementById('wakeupTimeInput');
+  const val=inp.value;
+  if(!val||!/^\d{2}:\d{2}$/.test(val)){showToast('올바른 시간을 입력해주세요 (HH:MM)');return;}
+  const todayStr=new Date().toISOString().slice(0,10);
+  await saveWakeupTime(todayStr,val+':00');
+  inp.style.display='none';
+  document.getElementById('wakeupSaveBtn').style.display='none';
+}
 function toggleWakeupInput(){
   const inp=document.getElementById('wakeupTimeInput');
+  const saveBtn=document.getElementById('wakeupSaveBtn');
   const showing=inp.style.display!=='none';
   inp.style.display=showing?'none':'block';
+  saveBtn.style.display=showing?'none':'inline-block';
   if(!showing){
     const todayStr=new Date().toISOString().slice(0,10);
     const log=wakeupLogs.find(w=>w.date===todayStr);
     inp.value=log?log.wakeup_time.slice(0,5):'';
     inp.focus();
-    inp.onchange=async()=>{if(inp.value)await saveWakeupTime(todayStr,inp.value+':00');inp.style.display='none';};
   }
 }
 async function editWakeup(date,curTime){
