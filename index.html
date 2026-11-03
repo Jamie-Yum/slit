@@ -1768,7 +1768,10 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
         <div style="height:20px;"></div>
         <div class="section-title">Core</div>
         <div class="core-chips" id="workCoreChips"></div>
-        <div class="section-title">Goal &amp; Milestone</div>
+        <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;">
+          <span>Goal &amp; Milestone</span>
+          <button onclick="copyAllGoals()" style="font-family:var(--sans);font-size:11px;color:var(--text3);background:none;border:none;cursor:pointer;padding:2px 4px;" title="전체 복사">📋 전체 복사</button>
+        </div>
         <div id="workGoalList"></div>
         <button class="btn-add" onclick="openWorkModal('goal')">+ Goal 추가</button>
       </div>
@@ -6607,6 +6610,35 @@ function selectWorkCore(id){
   renderWorkGoalList();
 }
 
+// ── Goal 복사 ──
+function goalToText(g){
+  const core=wCores.find(c=>c.id===g.core_id);
+  const msList=wMilestones.filter(m=>m.goal_id===g.id);
+  const priMap={urgent:'🔴',normal:'🟡',low:'🟢'};
+  let txt=`[${core?core.title:'—'}] ${g.title}`;
+  if(g.due_date) txt+=` (마감 ${g.due_date})`;
+  if(msList.length){
+    txt+='\n'+msList.map(m=>{
+      let row=`  • ${m.title}`;
+      if(m.priority&&priMap[m.priority]) row=`  ${priMap[m.priority]} ${m.title}`;
+      if(m.due_date) row+=` (${m.due_date})`;
+      if(m.status==='done') row+=' ✓';
+      return row;
+    }).join('\n');
+  }
+  return txt;
+}
+function copyGoal(id){
+  const g=wGoals.find(x=>x.id===id);if(!g)return;
+  navigator.clipboard.writeText(goalToText(g)).then(()=>showToast('복사됨 📋'));
+}
+function copyAllGoals(){
+  const goals=wSelectedCore==='all'?wGoals:wGoals.filter(g=>g.core_id===wSelectedCore);
+  if(!goals.length)return;
+  const txt=goals.map(goalToText).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>showToast('전체 복사됨 📋'));
+}
+
 // ── Goal & Milestone 목록 ──
 function renderWorkGoalList(){
   const el=document.getElementById('workGoalList');if(!el)return;
@@ -6624,6 +6656,7 @@ function renderWorkGoalList(){
           <span class="goal-core-badge" style="background:${col.bg};border:1px solid ${col.border};color:${col.main};">${core?core.title:'—'}</span>
           <span class="goal-block-title">${g.title}</span>
         </div>
+        <button onclick="event.stopPropagation();copyGoal('${g.id}')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:2px 4px;opacity:0.6;" title="복사">📋</button>
         <button class="goal-edit-btn" onclick="openEditWorkGoal('${g.id}')">✎</button>
       </div>
       ${g.due_date?`<div class="goal-block-meta">마감 ${g.due_date} · MS ${msList.length}개 (${doneCount}완료)</div>`:`<div class="goal-block-meta">MS ${msList.length}개 (${doneCount}완료)</div>`}
