@@ -290,10 +290,7 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
   font-family:var(--mono); font-size:18px; font-weight:700;
   color:var(--text3); text-align:center; cursor:pointer;
   -webkit-appearance:none; padding:0;
-  min-height:36px; display:block;
-  position:relative; z-index:10;
 }
-.board-time-box { cursor:pointer; }
 .board-time-edit.set-st { color:var(--start); }
 .board-time-edit.set-et { color:var(--end); }
 .board-time-display { display:none; }
@@ -1072,6 +1069,24 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
         <div class="date-now" id="dateDisplay"></div>
       </div>
 
+      <!-- 기상 시간 트래커 -->
+      <div id="wakeupTracker" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <span style="font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0.06em;text-transform:uppercase;">☀ 기상 시간</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="time" id="wakeupTimeInput" style="font-family:var(--mono);font-size:13px;border:1px solid var(--border2);border-radius:var(--radius);padding:3px 8px;background:var(--surface);color:var(--text);display:none;">
+            <button id="wakeupSaveBtn" onclick="saveWakeupInputVal()" style="font-family:var(--sans);font-size:11px;font-weight:700;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);padding:4px 10px;cursor:pointer;display:none;">저장</button>
+            <button id="wakeupNowBtn" onclick="recordWakeupNow()" style="font-family:var(--sans);font-size:11px;font-weight:700;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);padding:4px 12px;cursor:pointer;">지금</button>
+            <button onclick="toggleWakeupInput()" style="font-family:var(--sans);font-size:11px;font-weight:600;background:none;border:1px solid var(--border2);border-radius:var(--radius);padding:4px 10px;cursor:pointer;color:var(--text2);">직접 입력</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px;">
+          <span id="wakeupTodayTime" style="font-family:var(--mono);font-size:28px;font-weight:700;color:var(--accent);">--:--</span>
+          <span id="wakeupTodayLabel" style="font-family:var(--sans);font-size:12px;color:var(--text3);">오늘 아직 기록 없음</span>
+        </div>
+        <div id="wakeupHistory" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;"></div>
+      </div>
+
       <!-- 개인 월간 계획 -->
       <div class="work-plan-section" id="personalMonthlySection" style="margin-bottom:8px;">
         <div class="work-plan-header" onclick="togglePersonalPlan('monthly')">
@@ -1718,10 +1733,6 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
           </div>
           <button class="step-nav-today" onclick="workStepDateToday()">오늘</button>
         </div>
-        <div class="step-actions">
-          <button class="btn btn-ghost btn-sm" onclick="openWorkModal('step')">+ Step 추가</button>
-          <button class="btn btn-ghost btn-sm" onclick="openWorkModal('template-pick')">템플릿 불러오기</button>
-        </div>
         <div id="workStepList"></div>
 
         <!-- 돌멩이 -->
@@ -1757,7 +1768,10 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
         <div style="height:20px;"></div>
         <div class="section-title">Core</div>
         <div class="core-chips" id="workCoreChips"></div>
-        <div class="section-title">Goal &amp; Milestone</div>
+        <div class="section-title" style="display:flex;align-items:center;justify-content:space-between;">
+          <span>Goal &amp; Milestone</span>
+          <button onclick="copyAllGoals()" style="font-family:var(--sans);font-size:11px;color:var(--text3);background:none;border:none;cursor:pointer;padding:2px 4px;" title="전체 복사">📋 전체 복사</button>
+        </div>
         <div id="workGoalList"></div>
         <button class="btn-add" onclick="openWorkModal('goal')">+ Goal 추가</button>
       </div>
@@ -1802,9 +1816,7 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 <!-- NEW SLIT MODAL -->
 <div class="modal-overlay" id="slitModal">
   <div class="modal slit-modal">
-    <div class="modal-handle" style="padding-top:12px;position:relative;">
-      <button onclick="tryCloseSlitModal()" style="position:absolute;right:14px;top:8px;background:none;border:none;font-size:22px;color:var(--text3);cursor:pointer;line-height:1;padding:4px 8px;">✕</button>
-    </div>
+    <div class="modal-handle" style="padding-top:12px;"></div>
     <div class="modal-scroll">
       <div class="modal-title">새 슬릿</div>
 
@@ -1843,17 +1855,17 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
       <input type="hidden" id="endTimeInput">
 
       <div class="board-time-row">
-        <div class="board-time-box box-start-t" style="flex:1;" onclick="document.getElementById('b-start-time').showPicker?document.getElementById('b-start-time').showPicker():document.getElementById('b-start-time').focus()">
+        <div class="board-time-box box-start-t" style="flex:1;">
           <div class="board-time-label lbl-st">시작</div>
-          <input class="board-time-edit" id="b-start-time" type="time" oninput="overviewTimeChanged('start')" onclick="event.stopPropagation()">
+          <input class="board-time-edit" id="b-start-time" type="time" oninput="overviewTimeChanged('start')">
         </div>
         <div class="board-dur-mid" style="flex:0.8;">
           <div class="board-dur-text" id="b-duration">—</div>
           <div class="board-dur-bar"><div class="board-dur-fill" id="b-dur-fill" style="width:0%"></div></div>
         </div>
-        <div class="board-time-box box-end-t" style="flex:1;" onclick="document.getElementById('b-end-time').showPicker?document.getElementById('b-end-time').showPicker():document.getElementById('b-end-time').focus()">
+        <div class="board-time-box box-end-t" style="flex:1;">
           <div class="board-time-label lbl-et">종료</div>
-          <input class="board-time-edit" id="b-end-time" type="time" oninput="overviewTimeChanged('end')" onclick="event.stopPropagation()">
+          <input class="board-time-edit" id="b-end-time" type="time" oninput="overviewTimeChanged('end')">
         </div>
       </div>
     </div>
@@ -2726,6 +2738,85 @@ async function ssrEnd(){
   await Promise.all(arr.map((r,i)=>sb.from('slit_songsong_recommend').update({order_index:i}).eq('id',r.id)));
 }
 
+// ── 기상 시간 ──
+let wakeupLogs=[];
+async function loadWakeup(){
+  try{
+    const {data}=await sb.from('slit_wakeup').select('*').order('date',{ascending:false}).limit(14);
+    wakeupLogs=data||[];
+  }catch(e){wakeupLogs=[];}
+  renderWakeup();
+}
+function renderWakeup(){
+  const todayStr=new Date().toISOString().slice(0,10);
+  const todayLog=wakeupLogs.find(w=>w.date===todayStr);
+  const timeEl=document.getElementById('wakeupTodayTime');
+  const labelEl=document.getElementById('wakeupTodayLabel');
+  if(timeEl) timeEl.textContent=todayLog?todayLog.wakeup_time.slice(0,5):'--:--';
+  if(labelEl) labelEl.textContent=todayLog?'오늘 기상':'오늘 아직 기록 없음';
+  const hist=document.getElementById('wakeupHistory');
+  if(!hist)return;
+  const days=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d);}
+  hist.innerHTML=days.map(d=>{
+    const ds=d.toISOString().slice(0,10);
+    const log=wakeupLogs.find(w=>w.date===ds);
+    const dow='일월화수목금토'.charAt(d.getDay());
+    const isToday=ds===todayStr;
+    const t=log?log.wakeup_time.slice(0,5):'';
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;cursor:${log?'pointer':'default'};" onclick="${log?`editWakeup('${ds}','${t}')`:''}" >
+      <span style="font-family:var(--sans);font-size:9px;font-weight:700;color:${isToday?'var(--accent)':'var(--text3)'};">${dow}</span>
+      <div style="width:32px;height:32px;border-radius:6px;background:${log?'var(--accent-bg)':'var(--surface2)'};border:${isToday?'1.5px solid var(--accent)':log?'1px solid var(--accent)':'1px solid var(--border)'};display:flex;align-items:center;justify-content:center;">
+        ${log?`<span style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--accent);line-height:1.2;text-align:center;">${t.replace(':','<br>')}</span>`:'<span style="font-size:10px;color:var(--border2);">·</span>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+async function recordWakeupNow(){
+  const now=new Date();
+  const t=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  await saveWakeupTime(new Date().toISOString().slice(0,10),t+':00');
+}
+async function saveWakeupInputVal(){
+  const inp=document.getElementById('wakeupTimeInput');
+  const val=inp.value;
+  if(!val||!/^\d{2}:\d{2}$/.test(val)){showToast('올바른 시간을 입력해주세요 (HH:MM)');return;}
+  const todayStr=new Date().toISOString().slice(0,10);
+  await saveWakeupTime(todayStr,val+':00');
+  inp.style.display='none';
+  document.getElementById('wakeupSaveBtn').style.display='none';
+}
+function toggleWakeupInput(){
+  const inp=document.getElementById('wakeupTimeInput');
+  const saveBtn=document.getElementById('wakeupSaveBtn');
+  const showing=inp.style.display!=='none';
+  inp.style.display=showing?'none':'block';
+  saveBtn.style.display=showing?'none':'inline-block';
+  if(!showing){
+    const todayStr=new Date().toISOString().slice(0,10);
+    const log=wakeupLogs.find(w=>w.date===todayStr);
+    inp.value=log?log.wakeup_time.slice(0,5):'';
+    inp.focus();
+  }
+}
+async function editWakeup(date,curTime){
+  const t=prompt('기상 시간 수정 (HH:MM)',curTime);
+  if(!t)return;
+  const [h,m]=t.split(':');
+  if(isNaN(h)||isNaN(m))return;
+  await saveWakeupTime(date,`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:00`);
+}
+async function saveWakeupTime(date,time){
+  const existing=wakeupLogs.find(w=>w.date===date);
+  if(existing){
+    await sb.from('slit_wakeup').update({wakeup_time:time}).eq('id',existing.id);
+  } else {
+    await sb.from('slit_wakeup').insert({date,wakeup_time:time});
+  }
+  await loadWakeup();
+  showToast('기상 시간 저장 ☀');
+}
+
 // ── 독서 칸반 ──
 let books=[], bookExcerpts=[], bookPurposes=[];
 let editBookId=null, excerptBookId=null;
@@ -3154,6 +3245,7 @@ async function deleteExcerpt(id){
 
 async function init() {
   startClock();
+  loadWakeup();
   await loadAll(); await loadWaves(); await loadRoutines(); await loadVmv(); await loadWork(); await loadBeingExtras(); await loadLearn(); await loadPersonalPlans(); await loadWorkPlans(); await loadHappiness(); await loadSongsong(); await loadBooks(); await loadPortfolio(); await loadQReviews(); renderToday(); renderStats(); initMemo(); initVmvSublabels();
 }
 async function loadAll() {
@@ -5568,13 +5660,13 @@ function openLearnCourseModal(id){
     document.getElementById('learnCourseTotalClasses').value=c?c.total_classes:'';
     document.getElementById('learnCourseStartDate').value=c?.start_date||'';
     document.getElementById('learnCourseEndDate').value=c?.end_date||'';
-    selectCourseType(c?.course_type||'period');
+    selectCourseType(c?.course_type||'classes');
   } else {
     document.getElementById('learnCourseTitle').value='';
     document.getElementById('learnCourseTotalClasses').value='';
     document.getElementById('learnCourseStartDate').value='';
     document.getElementById('learnCourseEndDate').value='';
-    selectCourseType('period');
+    selectCourseType('classes');
   }
   document.getElementById('learnCourseModal').classList.add('open');
 }
@@ -6518,6 +6610,35 @@ function selectWorkCore(id){
   renderWorkGoalList();
 }
 
+// ── Goal 복사 ──
+function goalToText(g){
+  const core=wCores.find(c=>c.id===g.core_id);
+  const msList=wMilestones.filter(m=>m.goal_id===g.id);
+  const priMap={urgent:'🔴',normal:'🟡',low:'🟢'};
+  let txt=`[${core?core.title:'—'}] ${g.title}`;
+  if(g.due_date) txt+=` (마감 ${g.due_date})`;
+  if(msList.length){
+    txt+='\n'+msList.map(m=>{
+      let row=`  • ${m.title}`;
+      if(m.priority&&priMap[m.priority]) row=`  ${priMap[m.priority]} ${m.title}`;
+      if(m.due_date) row+=` (${m.due_date})`;
+      if(m.status==='done') row+=' ✓';
+      return row;
+    }).join('\n');
+  }
+  return txt;
+}
+function copyGoal(id){
+  const g=wGoals.find(x=>x.id===id);if(!g)return;
+  navigator.clipboard.writeText(goalToText(g)).then(()=>showToast('복사됨 📋'));
+}
+function copyAllGoals(){
+  const goals=wSelectedCore==='all'?wGoals:wGoals.filter(g=>g.core_id===wSelectedCore);
+  if(!goals.length)return;
+  const txt=goals.map(goalToText).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>showToast('전체 복사됨 📋'));
+}
+
 // ── Goal & Milestone 목록 ──
 function renderWorkGoalList(){
   const el=document.getElementById('workGoalList');if(!el)return;
@@ -6535,6 +6656,7 @@ function renderWorkGoalList(){
           <span class="goal-core-badge" style="background:${col.bg};border:1px solid ${col.border};color:${col.main};">${core?core.title:'—'}</span>
           <span class="goal-block-title">${g.title}</span>
         </div>
+        <button onclick="event.stopPropagation();copyGoal('${g.id}')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:2px 4px;opacity:0.6;" title="복사">📋</button>
         <button class="goal-edit-btn" onclick="openEditWorkGoal('${g.id}')">✎</button>
       </div>
       ${g.due_date?`<div class="goal-block-meta">마감 ${g.due_date} · MS ${msList.length}개 (${doneCount}완료)</div>`:`<div class="goal-block-meta">MS ${msList.length}개 (${doneCount}완료)</div>`}
@@ -6595,7 +6717,7 @@ function renderWorkSteps(){
   const el=document.getElementById('workStepList');if(!el)return;
   const steps=wSteps.filter(s=>s.step_date===wStepDate);
   if(!steps.length){
-    el.innerHTML=`<div class="empty"><div class="empty-icon">◻</div><div class="empty-text">이 날의 Step이 없어요</div></div>`;
+    autoCreateWorkStep();
     return;
   }
   el.innerHTML=steps.map(s=>{
@@ -6648,7 +6770,7 @@ function renderWorkSteps(){
         :`<div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
           <div style="display:flex;align-items:center;gap:6px;">
             <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
-            <span class="step-check-label ${c.done?'done':''}" style="flex:1;">${c.text}</span>
+            <span class="step-check-label ${c.done?'done':''}" style="flex:1;outline:none;min-width:0;" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
             <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
               ${c.due_date?`<span style="font-family:var(--mono);font-size:9px;color:var(--text3);">${c.due_date.slice(5).replace('-','/')}</span>`:''}
               ${c.duration_minutes?`<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">${c.duration_minutes}분</span>`:''}
@@ -6659,6 +6781,11 @@ function renderWorkSteps(){
           ${c.note?`<div id="cn_${s.id}_${i}" ondragstart="event.stopPropagation()" style="display:none;margin-top:6px;margin-left:24px;font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap;background:var(--surface2);border-radius:8px;padding:8px 12px;user-select:text;-webkit-user-select:text;cursor:text;">${c.note}</div>`:''}
         </div>`).join('')}</div>`:''}
       ${realChecks.length?`<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px;">${doneChecks}/${realChecks.length} 완료${realChecks.some(c=>c.duration_minutes)?` · 총 ${realChecks.reduce((a,c)=>a+(c.duration_minutes||0),0)}분`:''}</div>`:''}
+      <div style="margin-top:6px;">
+        <input type="text" placeholder="+ 항목 추가" onclick="event.stopPropagation();"
+          onkeydown="addCheckInline(event,'${s.id}')"
+          style="width:100%;box-sizing:border-box;background:none;border:none;border-bottom:1px dashed var(--border2);outline:none;font-family:var(--sans);font-size:13px;color:var(--text2);padding:4px 2px;caret-color:var(--accent);">
+      </div>
     </div>`;
   }).join('');
   // 남은 시간 실시간 업데이트
@@ -6675,6 +6802,40 @@ function calcDur(st,et){
   const[sh,sm]=st.split(':').map(Number);
   const[eh,em]=et.split(':').map(Number);
   return Math.round((eh*60+em)-(sh*60+sm));
+}
+
+async function autoCreateWorkStep(){
+  const el=document.getElementById('workStepList');
+  if(el) el.innerHTML='';
+  const {data}=await sb.from('slit_work_steps').insert({step_date:wStepDate,checklist:[]}).select().single();
+  if(data){wSteps.push(data);renderWorkSteps();}
+}
+
+async function saveCheckEdit(event,stepId,idx){
+  const s=wSteps.find(x=>x.id===stepId);if(!s)return;
+  const text=event.target.textContent.trim();
+  if(!text){event.target.textContent=s.checklist[idx].text;return;}
+  if(text===s.checklist[idx].text) return;
+  s.checklist[idx].text=text;
+  await sb.from('slit_work_steps').update({checklist:s.checklist}).eq('id',stepId);
+}
+
+async function addCheckInline(event,stepId){
+  if(event.key!=='Enter') return;
+  const inp=event.target;
+  const text=inp.value.trim();
+  if(!text) return;
+  const s=wSteps.find(x=>x.id===stepId);if(!s)return;
+  const checks=[...(s.checklist||[]),{text,done:false}];
+  s.checklist=checks;
+  await sb.from('slit_work_steps').update({checklist:checks}).eq('id',stepId);
+  inp.value='';
+  renderWorkSteps();
+  // 포커스 유지
+  setTimeout(()=>{
+    const cards=document.querySelectorAll('[data-step-id="'+stepId+'"] input[placeholder="+ 항목 추가"]');
+    if(cards.length) cards[0].focus();
+  },50);
 }
 
 async function toggleWorkCheck(stepId,idx){
@@ -9063,7 +9224,7 @@ function renderWaveWantList(){
   document.getElementById('waveWantList').innerHTML=waveWants.map((item,i)=>`
     <div class="task-item" id="waveWantItem-${i}">
       <span class="task-drag-handle" onmousedown="waveTouchStart(event,${i},'want')" ontouchstart="waveTouchStart(event,${i},'want')">⠿</span>
-      <div class="task-check ${item.done?'done':''}"></div>
+      <div class="task-check ${item.done?'done':''}" onclick="waveWants[${i}].done=!waveWants[${i}].done;renderWaveWantList();" style="cursor:pointer;"></div>
       <span class="task-name" ondblclick="editWaveWant(${i})">${item.text}</span>
       <button class="btn btn-ghost btn-sm" style="padding:3px 7px;font-size:11px;" onclick="editWaveWant(${i})">✎</button>
       <button class="btn btn-ghost btn-sm" style="padding:3px 7px;" onclick="removeWaveWant(${i})">×</button>
