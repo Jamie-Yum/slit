@@ -1087,6 +1087,15 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
         <div id="wakeupHistory" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;"></div>
       </div>
 
+      <!-- D-day 카운트다운 -->
+      <div id="ddaySection" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <span style="font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text3);letter-spacing:0.06em;text-transform:uppercase;">📅 D-day</span>
+          <button onclick="openDdayModal()" style="font-family:var(--sans);font-size:11px;font-weight:600;background:none;border:1px solid var(--border2);border-radius:var(--radius);padding:4px 10px;cursor:pointer;color:var(--text2);">+ 추가</button>
+        </div>
+        <div id="ddayList"></div>
+      </div>
+
       <!-- 개인 월간 계획 -->
       <div class="work-plan-section" id="personalMonthlySection" style="margin-bottom:8px;">
         <div class="work-plan-header" onclick="togglePersonalPlan('monthly')">
@@ -1811,6 +1820,29 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
       </div>
     </div>
   </main>
+</div>
+
+<!-- D-DAY MODAL -->
+<div class="modal-overlay" id="ddayModal">
+  <div class="modal" style="max-width:360px;">
+    <div class="modal-handle"></div>
+    <div class="modal-scroll">
+      <div class="modal-title" id="ddayModalTitle">D-day 추가</div>
+      <input type="hidden" id="ddayEditId">
+      <div class="form-group">
+        <label class="form-label">이름</label>
+        <input class="form-input" id="ddayTitle" placeholder="예: 프로젝트 마감">
+      </div>
+      <div class="form-group">
+        <label class="form-label">날짜</label>
+        <input class="form-input" type="date" id="ddayDate">
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="saveDday()">저장</button>
+        <button id="ddayDeleteBtn" class="btn btn-ghost" style="display:none;color:#c0392b;" onclick="deleteDday()">삭제</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- NEW SLIT MODAL -->
@@ -2738,6 +2770,61 @@ async function ssrEnd(){
   await Promise.all(arr.map((r,i)=>sb.from('slit_songsong_recommend').update({order_index:i}).eq('id',r.id)));
 }
 
+// ── D-day ──
+let ddayItems=[];
+async function loadDday(){
+  try{const{data}=await sb.from('slit_dday').select('*').order('target_date');ddayItems=data||[];}catch(e){ddayItems=[];}
+  renderDday();
+}
+function renderDday(){
+  const el=document.getElementById('ddayList');if(!el)return;
+  if(!ddayItems.length){el.innerHTML=`<div style="font-family:var(--sans);font-size:13px;color:var(--text3);text-align:center;padding:8px 0;">추가된 D-day가 없어요</div>`;return;}
+  const today=new Date();today.setHours(0,0,0,0);
+  el.innerHTML=ddayItems.map(d=>{
+    const target=new Date(d.target_date+'T00:00:00');
+    const diff=Math.round((target-today)/86400000);
+    const label=diff===0?'D-DAY':diff>0?`D-${diff}`:`D+${Math.abs(diff)}`;
+    const color=diff<0?'var(--text3)':diff===0?'#c0392b':'var(--accent)';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border2);" ondblclick="openDdayModal('${d.id}')">
+      <div>
+        <div style="font-family:var(--sans);font-size:14px;color:var(--text);font-weight:500;">${d.title}</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:2px;">${d.target_date}</div>
+      </div>
+      <span style="font-family:var(--mono);font-size:18px;font-weight:700;color:${color};">${label}</span>
+    </div>`;
+  }).join('');
+}
+function openDdayModal(id){
+  document.getElementById('ddayEditId').value=id||'';
+  document.getElementById('ddayModalTitle').textContent=id?'D-day 수정':'D-day 추가';
+  document.getElementById('ddayDeleteBtn').style.display=id?'':'none';
+  if(id){
+    const d=ddayItems.find(x=>x.id===id);
+    if(d){document.getElementById('ddayTitle').value=d.title;document.getElementById('ddayDate').value=d.target_date;}
+  } else {
+    document.getElementById('ddayTitle').value='';
+    document.getElementById('ddayDate').value='';
+  }
+  document.getElementById('ddayModal').classList.add('open');
+  setTimeout(()=>document.getElementById('ddayTitle').focus(),100);
+}
+async function saveDday(){
+  const title=document.getElementById('ddayTitle').value.trim();
+  const date=document.getElementById('ddayDate').value;
+  if(!title||!date){showToast('이름과 날짜를 입력해주세요');return;}
+  const id=document.getElementById('ddayEditId').value;
+  if(id){await sb.from('slit_dday').update({title,target_date:date}).eq('id',id);}
+  else{await sb.from('slit_dday').insert({title,target_date:date});}
+  document.getElementById('ddayModal').classList.remove('open');
+  await loadDday();
+}
+async function deleteDday(){
+  const id=document.getElementById('ddayEditId').value;if(!id)return;
+  await sb.from('slit_dday').delete().eq('id',id);
+  document.getElementById('ddayModal').classList.remove('open');
+  await loadDday();
+}
+
 // ── 기상 시간 ──
 let wakeupLogs=[];
 async function loadWakeup(){
@@ -3246,6 +3333,7 @@ async function deleteExcerpt(id){
 async function init() {
   startClock();
   loadWakeup();
+  loadDday();
   await loadAll(); await loadWaves(); await loadRoutines(); await loadVmv(); await loadWork(); await loadBeingExtras(); await loadLearn(); await loadPersonalPlans(); await loadWorkPlans(); await loadHappiness(); await loadSongsong(); await loadBooks(); await loadPortfolio(); await loadQReviews(); renderToday(); renderStats(); initMemo(); initVmvSublabels();
 }
 async function loadAll() {
