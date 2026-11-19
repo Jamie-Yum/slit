@@ -3182,13 +3182,11 @@ async function searchBooks(){
   resultsEl.style.display='block';
   resultsEl.innerHTML=`<div style="padding:14px;text-align:center;font-size:13px;color:var(--text3);">검색 중...</div>`;
   try{
-    const res=await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&langRestrict=ko&maxResults=10&printType=books`);
+    const res=await fetch(`${SUPA_URL}/functions/v1/aladin-search?q=${encodeURIComponent(q)}`,{
+      headers:{'apikey':SUPA_KEY,'Authorization':`Bearer ${SUPA_KEY}`}
+    });
     const data=await res.json();
-    const items=(data.items||[]).map(it=>({
-      title:it.volumeInfo?.title||'',
-      author:(it.volumeInfo?.authors||[]).join(', '),
-      cover:(it.volumeInfo?.imageLinks?.thumbnail||'').replace('http://','https://'),
-    }));
+    const items=data?.item||[];
     if(!items.length){resultsEl.innerHTML=`<div style="padding:14px;text-align:center;font-size:13px;color:var(--text3);">결과가 없어요</div>`;return;}
     resultsEl.innerHTML=items.map((item,i)=>`
       <div onclick="selectAladinBook(${i})" style="display:flex;gap:10px;padding:10px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.1s;" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
