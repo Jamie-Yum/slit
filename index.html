@@ -940,6 +940,15 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 .step-check-box.done::after{content:"";display:block;width:4px;height:8px;border:2px solid white;border-top:none;border-left:none;transform:rotate(45deg) translate(-1px,-1px);}
 .step-check-label{font-size:12px;color:var(--text2);}
 .step-check-label.done{text-decoration:line-through;color:var(--text3);}
+.ts-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;}
+.ts-block{background:var(--surface2);border-left:3px solid var(--accent);border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;}
+.ts-block.done{opacity:.55;}
+.ts-block.live{box-shadow:0 0 0 1.5px var(--accent);}
+.ts-time{font-family:var(--mono);font-size:10px;color:var(--text3);display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;}
+.ts-dur{color:var(--text3);opacity:.7;}
+.ts-live{color:var(--accent);background:var(--accent-bg);padding:1px 6px;border-radius:8px;}
+.ts-lunch{background:repeating-linear-gradient(135deg,var(--surface2) 0 8px,var(--surface) 8px 16px);border-left-color:var(--text3);border:1px dashed var(--border2);border-left:3px solid var(--text3);}
+.ts-lunch-input{width:100%;box-sizing:border-box;background:none;border:none;outline:none;font-family:var(--sans);font-size:12px;color:var(--text2);padding:2px 0;}
 .step-bottom{display:flex;justify-content:flex-end;gap:6px;padding-top:6px;border-top:1px solid var(--border);}
 .step-btn{background:none;border:none;font-family:var(--mono);font-size:10px;color:var(--text3);cursor:pointer;padding:2px 6px;}
 .step-btn:hover{color:var(--text);}
@@ -6815,16 +6824,15 @@ function renderWorkSteps(){
     const checks=s.checklist||[];
     const realChecks=checks.filter(c=>!c._divider);
     const doneChecks=realChecks.filter(c=>c.done).length;
-    const dur=s.start_time&&s.end_time?calcDur(s.start_time,s.end_time):'';
-    // 남은 시간 계산
     const now=new Date();
     const todayStr=toDateStr(now);
+    const nowMin=now.getHours()*60+now.getMinutes();
+    const isToday=s.step_date===todayStr;
     let remainHtml='';
-    if(s.end_time&&s.step_date===todayStr){
-      const[eh,em]=s.end_time.slice(0,5).split(':').map(Number);
-      const endMs=new Date();endMs.setHours(eh,em,0,0);
-      const rem=Math.round((endMs-now)/60000);
-      const uncheckedMin=realChecks.filter(c=>!c.done&&c.duration_minutes).reduce((a,c)=>a+(c.duration_minutes||0),0);
+    if(isToday){
+      const lunchLeft=nowMin<WS_L1?WS_L2-WS_L1:nowMin<WS_L2?WS_L2-nowMin:0;
+      const rem=WS_END-nowMin-lunchLeft;
+      const uncheckedMin=realChecks.filter(c=>!c.done).reduce((a,c)=>a+(c.duration_minutes||30),0);
       const freeMin=rem-uncheckedMin;
       if(rem>0){
         const freeLabel=uncheckedMin>0
@@ -6835,11 +6843,45 @@ function renderWorkSteps(){
         remainHtml=`<span style="font-family:var(--mono);font-size:10px;color:var(--accent);background:var(--accent-bg);padding:2px 7px;border-radius:10px;flex-shrink:0;">종료까지 ${rem}분${freeLabel}</span>`;
       } else if(rem>-30) remainHtml=`<span style="font-family:var(--mono);font-size:10px;color:#c0392b;background:#fdf0ef;padding:2px 7px;border-radius:10px;flex-shrink:0;">시간 초과</span>`;
     }
+    const lunchBlock=()=>`<div class="ts-block ts-lunch">
+      <div class="ts-time">${wsFmt(WS_L1)}–${wsFmt(WS_L2)}<span class="ts-dur">점심</span></div>
+      <input type="text" class="ts-lunch-input" value="${(s.lunch_note||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="🍚 점심에 뭐 했나요?" onclick="event.stopPropagation();" onblur="saveLunchNote('${s.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur();">
+    </div>`;
+    let cur=WS_START,lunchDone=false;
+    const blocks=[];
+    checks.forEach((c,i)=>{
+      if(c._divider){blocks.push(`<div style="height:1px;background:var(--border2);margin:2px 0;"></div>`);return;}
+      const d=c.duration_minutes||30;
+      if(!lunchDone&&cur>=WS_L1){blocks.push(lunchBlock());lunchDone=true;cur=Math.max(cur,WS_L2);}
+      const st=cur;let en,label,split=false;
+      if(!lunchDone&&cur<WS_L1&&cur+d>WS_L1){
+        en=cur+d+(WS_L2-WS_L1);split=true;
+        label=`${wsFmt(st)}–${wsFmt(WS_L1)} · ${wsFmt(WS_L2)}–${wsFmt(en)}`;
+      }else{en=cur+d;label=`${wsFmt(st)}–${wsFmt(en)}`;}
+      cur=en;
+      const live=isToday&&!c.done&&nowMin>=st&&nowMin<en;
+      blocks.push(`<div class="ts-block${c.done?' done':''}${live?' live':''}" style="min-height:${Math.max(44,Math.round(d*1.1))}px;border-left-color:${col.main};">
+        <div class="ts-time" style="${en>WS_END?'color:#c0392b;':''}">${label}<span class="ts-dur">${c.duration_minutes?d+'분':'30분(기본)'}</span>${live?'<span class="ts-live">진행 중</span>':''}</div>
+        <div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
+            <span class="step-check-label ${c.done?'done':''}" style="flex:1;outline:none;min-width:0;" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
+            <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              ${c.due_date?`<span style="font-family:var(--mono);font-size:9px;color:var(--text3);">${c.due_date.slice(5).replace('-','/')}</span>`:''}
+              ${c.note?`<button onclick="event.stopPropagation();toggleCheckNoteExpand('${s.id}',${i})" id="cnbtn_${s.id}_${i}" style="background:none;border:none;cursor:pointer;font-size:10px;color:var(--accent);padding:0 2px;line-height:1;">∨ 펼치기</button>`:''}
+              <span onclick="event.stopPropagation();openCheckNote('${s.id}',${i})" title="노트 편집" style="cursor:pointer;font-size:12px;${c.note?'color:var(--accent);':'color:var(--text3);opacity:0.4;'}">📝</span>
+            </span>
+          </div>
+          ${c.note?`<div id="cn_${s.id}_${i}" ondragstart="event.stopPropagation()" style="display:none;margin-top:6px;margin-left:24px;font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap;background:var(--surface);border-radius:8px;padding:8px 12px;user-select:text;-webkit-user-select:text;cursor:text;">${c.note}</div>`:''}
+        </div>
+      </div>`);
+      if(split){blocks.push(lunchBlock());lunchDone=true;}
+    });
+    if(!lunchDone) blocks.push(lunchBlock());
     return `<div class="step-card" style="border-left-color:${col.main};" draggable="true" data-step-id="${s.id}" ondragstart="wDragStart(event,'step','${s.id}')" ondragover="wDragOver(event,'step','${wStepDate}')" ondrop="wDrop(event,'step','${s.id}')">
       <div class="step-time-row" style="cursor:pointer;" onclick="openEditWorkStep('${s.id}')">
         <span style="color:var(--text3);cursor:grab;font-size:14px;margin-right:4px;" onclick="event.stopPropagation();">⠿</span>
-        <span class="step-time-txt">${s.start_time?s.start_time.slice(0,5):''} ${s.end_time?'– '+s.end_time.slice(0,5):''}</span>
-        ${dur?`<span class="step-dur-txt">${dur}분</span>`:''}
+        <span class="step-time-txt">${wsFmt(WS_START)} – ${wsFmt(WS_END)}</span>
         ${remainHtml}
         <span onclick="event.stopPropagation();openStepNote('${s.id}')" title="상세 노트" style="margin-left:auto;font-size:13px;cursor:pointer;${s.note?'color:var(--accent);':'color:var(--text3);opacity:0.5;'}">📝</span>
         <span style="font-size:11px;color:var(--text3);">✎</span>
@@ -6852,22 +6894,8 @@ function renderWorkSteps(){
           return m?`<span class="step-tag t-ms">${m.title}</span>`:'';
         }).join('')}
       </div>
-      ${checks.length?`<div class="step-checklist">${checks.map((c,i)=>c._divider
-        ?`<div style="display:flex;align-items:center;gap:6px;padding:2px 0;"><div style="flex:1;height:1px;background:var(--border2);"></div></div>`
-        :`<div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
-            <span class="step-check-label ${c.done?'done':''}" style="flex:1;outline:none;min-width:0;" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
-            <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-              ${c.due_date?`<span style="font-family:var(--mono);font-size:9px;color:var(--text3);">${c.due_date.slice(5).replace('-','/')}</span>`:''}
-              ${c.duration_minutes?`<span style="font-family:var(--mono);font-size:10px;color:var(--text3);">${c.duration_minutes}분</span>`:''}
-              ${c.note?`<button onclick="event.stopPropagation();toggleCheckNoteExpand('${s.id}',${i})" id="cnbtn_${s.id}_${i}" style="background:none;border:none;cursor:pointer;font-size:10px;color:var(--accent);padding:0 2px;line-height:1;">∨ 펼치기</button>`:''}
-              <span onclick="event.stopPropagation();openCheckNote('${s.id}',${i})" title="노트 편집" style="cursor:pointer;font-size:12px;${c.note?'color:var(--accent);':'color:var(--text3);opacity:0.4;'}">📝</span>
-            </span>
-          </div>
-          ${c.note?`<div id="cn_${s.id}_${i}" ondragstart="event.stopPropagation()" style="display:none;margin-top:6px;margin-left:24px;font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap;background:var(--surface2);border-radius:8px;padding:8px 12px;user-select:text;-webkit-user-select:text;cursor:text;">${c.note}</div>`:''}
-        </div>`).join('')}</div>`:''}
-      ${realChecks.length?`<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px;">${doneChecks}/${realChecks.length} 완료${realChecks.some(c=>c.duration_minutes)?` · 총 ${realChecks.reduce((a,c)=>a+(c.duration_minutes||0),0)}분`:''}</div>`:''}
+      <div class="ts-list">${blocks.join('')}</div>
+      ${realChecks.length?`<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px;">${doneChecks}/${realChecks.length} 완료 · 총 ${realChecks.reduce((a,c)=>a+(c.duration_minutes||30),0)}분 · ${cur>WS_END?`<span style="color:#c0392b;">16:30보다 ${cur-WS_END}분 넘침</span>`:`${wsFmt(cur)} 종료 예정`}</div>`:''}
       <div style="margin-top:6px;">
         <input type="text" placeholder="+ 항목 추가" onclick="event.stopPropagation();"
           onkeydown="addCheckInline(event,'${s.id}')"
@@ -6877,13 +6905,16 @@ function renderWorkSteps(){
   }).join('');
   // 남은 시간 실시간 업데이트
   if(window._workStepTimer) clearInterval(window._workStepTimer);
-  if(steps.some(s=>s.end_time&&s.step_date===toDateStr(new Date()))){
+  if(steps.some(s=>s.step_date===toDateStr(new Date()))){
     window._workStepTimer=setInterval(()=>{
       if(document.getElementById('view-work')?.classList.contains('active')) renderWorkSteps();
       else clearInterval(window._workStepTimer);
     },30000);
   }
 }
+
+const WS_START=450,WS_END=990,WS_L1=690,WS_L2=750;
+function wsFmt(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
 
 function calcDur(st,et){
   const[sh,sm]=st.split(':').map(Number);
@@ -6894,8 +6925,17 @@ function calcDur(st,et){
 async function autoCreateWorkStep(){
   const el=document.getElementById('workStepList');
   if(el) el.innerHTML='';
-  const {data}=await sb.from('slit_work_steps').insert({step_date:wStepDate,checklist:[]}).select().single();
+  const {data}=await sb.from('slit_work_steps').insert({step_date:wStepDate,start_time:'07:30',end_time:'16:30',checklist:[]}).select().single();
   if(data){wSteps.push(data);renderWorkSteps();}
+}
+
+async function saveLunchNote(stepId,val){
+  const s=wSteps.find(x=>x.id===stepId);if(!s)return;
+  const v=val.trim()||null;
+  if(v===(s.lunch_note||null)) return;
+  const {error}=await sb.from('slit_work_steps').update({lunch_note:v}).eq('id',stepId);
+  if(error){showToast('점심 메모 저장 실패: '+error.message);return;}
+  s.lunch_note=v;
 }
 
 async function saveCheckEdit(event,stepId,idx){
