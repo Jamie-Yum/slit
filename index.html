@@ -946,6 +946,19 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 .ts-block.ts-dragging{opacity:.35;}
 .ts-block.ts-over-top{box-shadow:0 -2px 0 0 var(--accent);}
 .ts-block.ts-over-bot{box-shadow:0 2px 0 0 var(--accent);}
+.ts-tools{margin-left:auto;display:flex;align-items:center;gap:4px;}
+.ts-ms{max-width:120px;font-family:var(--mono);font-size:10px;color:var(--text3);background:transparent;border:1px solid transparent;border-radius:6px;padding:1px 2px;cursor:pointer;}
+.ts-ms:hover,.ts-ms:focus{border-color:var(--border2);background:var(--surface);}
+.ts-icon{background:none;border:none;cursor:pointer;font-size:11px;padding:0 2px;line-height:1;opacity:.6;}
+.ts-icon:hover{opacity:1;}
+.ts-x{background:none;border:none;cursor:pointer;font-size:14px;color:var(--text3);padding:0 2px;line-height:1;}
+.ts-x:hover{color:#c0392b;}
+.ts-divider{display:flex;align-items:center;gap:6px;padding:2px 0;}
+.ts-dur-input{width:30px;font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed var(--border2);text-align:right;padding:0;-moz-appearance:textfield;}
+.ts-dur-input::-webkit-inner-spin-button,.ts-dur-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+.ts-dur-input:focus{outline:none;border-bottom-color:var(--accent);}
+.ts-lunch-time{font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed var(--border2);padding:0;width:62px;}
+.ts-lunch-time:focus{outline:none;border-bottom-color:var(--accent);}
 .ts-handle{cursor:grab;font-size:12px;color:var(--text3);padding:0 2px;user-select:none;}
 .ts-handle:active{cursor:grabbing;}
 .ts-block.live{box-shadow:0 0 0 1.5px var(--accent);}
@@ -6833,9 +6846,11 @@ function renderWorkSteps(){
     const todayStr=toDateStr(now);
     const nowMin=now.getHours()*60+now.getMinutes();
     const isToday=s.step_date===todayStr;
+    const L1=s.lunch_start?wsMin(s.lunch_start):WS_L1;
+    const L2=Math.max(L1,s.lunch_end?wsMin(s.lunch_end):WS_L2);
     let remainHtml='';
     if(isToday){
-      const lunchLeft=nowMin<WS_L1?WS_L2-WS_L1:nowMin<WS_L2?WS_L2-nowMin:0;
+      const lunchLeft=nowMin<L1?L2-L1:nowMin<L2?L2-nowMin:0;
       const rem=WS_END-nowMin-lunchLeft;
       const uncheckedMin=realChecks.filter(c=>!c.done).reduce((a,c)=>a+(c.duration_minutes||30),0);
       const freeMin=rem-uncheckedMin;
@@ -6849,30 +6864,37 @@ function renderWorkSteps(){
       } else if(rem>-30) remainHtml=`<span style="font-family:var(--mono);font-size:10px;color:#c0392b;background:#fdf0ef;padding:2px 7px;border-radius:10px;flex-shrink:0;">시간 초과</span>`;
     }
     const lunchBlock=()=>`<div class="ts-block ts-lunch">
-      <div class="ts-time">${wsFmt(WS_L1)}–${wsFmt(WS_L2)}<span class="ts-dur">점심</span></div>
+      <div class="ts-time"><input type="time" class="ts-lunch-time" value="${wsFmt(L1)}" step="300" onchange="saveLunchTime('${s.id}','start',this.value)">–<input type="time" class="ts-lunch-time" value="${wsFmt(L2)}" step="300" onchange="saveLunchTime('${s.id}','end',this.value)"><span class="ts-dur">점심 · ${L2-L1}분</span></div>
       <input type="text" class="ts-lunch-input" value="${(s.lunch_note||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="🍚 점심에 뭐 했나요?" onclick="event.stopPropagation();" onblur="saveLunchNote('${s.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur();">
     </div>`;
     let cur=WS_START,lunchDone=false;
     const blocks=[];
     checks.forEach((c,i)=>{
-      if(c._divider){blocks.push(`<div style="height:1px;background:var(--border2);margin:2px 0;"></div>`);return;}
+      if(c._divider){blocks.push(`<div class="ts-divider"><div style="flex:1;height:1px;background:var(--border2);"></div><button class="ts-x" onclick="removeCheckInline('${s.id}',${i})" title="구분선 삭제">×</button></div>`);return;}
       const d=c.duration_minutes||30;
-      if(!lunchDone&&cur>=WS_L1){blocks.push(lunchBlock());lunchDone=true;cur=Math.max(cur,WS_L2);}
+      if(!lunchDone&&cur>=L1){blocks.push(lunchBlock());lunchDone=true;cur=Math.max(cur,L2);}
       const st=cur;let en,label,split=false;
-      if(!lunchDone&&cur<WS_L1&&cur+d>WS_L1){
-        en=cur+d+(WS_L2-WS_L1);split=true;
-        label=`${wsFmt(st)}–${wsFmt(WS_L1)} · ${wsFmt(WS_L2)}–${wsFmt(en)}`;
+      if(!lunchDone&&cur<L1&&cur+d>L1){
+        en=cur+d+(L2-L1);split=true;
+        label=`${wsFmt(st)}–${wsFmt(L1)} · ${wsFmt(L2)}–${wsFmt(en)}`;
       }else{en=cur+d;label=`${wsFmt(st)}–${wsFmt(en)}`;}
       cur=en;
       const live=isToday&&!c.done&&nowMin>=st&&nowMin<en;
       blocks.push(`<div class="ts-block${c.done?' done':''}${live?' live':''}" style="min-height:${Math.max(44,Math.round(d*1.1))}px;border-left-color:${col.main};" ondragstart="tsDragStart(event,'${s.id}',${i})" ondragover="tsDragOver(event)" ondrop="tsDrop(event,'${s.id}',${i})" ondragend="tsDragEnd(event)">
-        <div class="ts-time" style="${en>WS_END?'color:#c0392b;':''}"><span class="ts-handle" title="드래그해서 순서 변경" onmousedown="this.closest('.ts-block').draggable=true" onmouseup="this.closest('.ts-block').draggable=false" onclick="event.stopPropagation();">⠿</span>${label}<span class="ts-dur">${c.duration_minutes?d+'분':'30분(기본)'}</span>${live?'<span class="ts-live">진행 중</span>':''}</div>
+        <div class="ts-time" style="${en>WS_END?'color:#c0392b;':''}"><span class="ts-handle" title="드래그해서 순서 변경" onmousedown="this.closest('.ts-block').draggable=true" onmouseup="this.closest('.ts-block').draggable=false" onclick="event.stopPropagation();">⠿</span>${label}<span class="ts-dur"><input type="number" class="ts-dur-input" min="5" max="600" step="5" value="${c.duration_minutes||''}" placeholder="30" onclick="event.stopPropagation();" onchange="setCheckDurInline('${s.id}',${i},this.value)" onkeydown="if(event.key==='Enter')this.blur();" title="소요시간(분), 비우면 30분">분</span>${live?'<span class="ts-live">진행 중</span>':''}
+          <span class="ts-tools">
+            <select class="ts-ms" onchange="setCheckMsInline('${s.id}',${i},this.value)" title="Milestone 연결">${msOptions(c.milestone_id)}</select>
+            <span style="position:relative;display:inline-flex;">
+              <button class="ts-icon" onclick="const d=this.nextElementSibling;d.showPicker?d.showPicker():d.click();" title="다른 날로 옮기기">📅</button>
+              <input type="date" value="${s.step_date}" style="position:absolute;opacity:0;width:1px;height:1px;left:0;top:0;pointer-events:none;" onchange="moveCheckToDate('${s.id}',${i},this.value)">
+            </span>
+            <button class="ts-x" onclick="removeCheckInline('${s.id}',${i})" title="항목 삭제">×</button>
+          </span></div>
         <div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
           <div style="display:flex;align-items:center;gap:6px;">
             <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
             <span class="step-check-label ${c.done?'done':''}" style="flex:1;outline:none;min-width:0;" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
             <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-              ${c.due_date?`<span style="font-family:var(--mono);font-size:9px;color:var(--text3);">${c.due_date.slice(5).replace('-','/')}</span>`:''}
               ${c.note?`<button onclick="event.stopPropagation();toggleCheckNoteExpand('${s.id}',${i})" id="cnbtn_${s.id}_${i}" style="background:none;border:none;cursor:pointer;font-size:10px;color:var(--accent);padding:0 2px;line-height:1;">∨ 펼치기</button>`:''}
               <span onclick="event.stopPropagation();openCheckNote('${s.id}',${i})" title="노트 편집" style="cursor:pointer;font-size:12px;${c.note?'color:var(--accent);':'color:var(--text3);opacity:0.4;'}">📝</span>
             </span>
@@ -6884,12 +6906,11 @@ function renderWorkSteps(){
     });
     if(!lunchDone) blocks.push(lunchBlock());
     return `<div class="step-card" style="border-left-color:${col.main};" draggable="true" data-step-id="${s.id}" ondragstart="wDragStart(event,'step','${s.id}')" ondragover="wDragOver(event,'step','${wStepDate}')" ondrop="wDrop(event,'step','${s.id}')">
-      <div class="step-time-row" style="cursor:pointer;" onclick="openEditWorkStep('${s.id}')">
-        <span style="color:var(--text3);cursor:grab;font-size:14px;margin-right:4px;" onclick="event.stopPropagation();">⠿</span>
+      <div class="step-time-row">
+        <span style="color:var(--text3);cursor:grab;font-size:14px;margin-right:4px;">⠿</span>
         <span class="step-time-txt">${wsFmt(WS_START)} – ${wsFmt(WS_END)}</span>
         ${remainHtml}
-        <span onclick="event.stopPropagation();openStepNote('${s.id}')" title="상세 노트" style="margin-left:auto;font-size:13px;cursor:pointer;${s.note?'color:var(--accent);':'color:var(--text3);opacity:0.5;'}">📝</span>
-        <span style="font-size:11px;color:var(--text3);">✎</span>
+        <span onclick="openStepNote('${s.id}')" title="상세 노트" style="margin-left:auto;font-size:13px;cursor:pointer;${s.note?'color:var(--accent);':'color:var(--text3);opacity:0.5;'}">📝</span>
       </div>
       <div class="step-tag-row">
         ${core?`<span class="step-tag t-core" style="background:${col.bg};color:${col.main};">${core.title}</span>`:''}
@@ -6901,10 +6922,11 @@ function renderWorkSteps(){
       </div>
       <div class="ts-list">${blocks.join('')}</div>
       ${realChecks.length?`<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px;">${doneChecks}/${realChecks.length} 완료 · 총 ${realChecks.reduce((a,c)=>a+(c.duration_minutes||30),0)}분 · ${cur>WS_END?`<span style="color:#c0392b;">16:30보다 ${cur-WS_END}분 넘침</span>`:`${wsFmt(cur)} 종료 예정`}</div>`:''}
-      <div style="margin-top:6px;">
+      <div style="margin-top:6px;display:flex;align-items:center;gap:6px;">
         <input type="text" placeholder="+ 항목 추가" onclick="event.stopPropagation();"
           onkeydown="addCheckInline(event,'${s.id}')"
-          style="width:100%;box-sizing:border-box;background:none;border:none;border-bottom:1px dashed var(--border2);outline:none;font-family:var(--sans);font-size:13px;color:var(--text2);padding:4px 2px;caret-color:var(--accent);">
+          style="flex:1;min-width:0;box-sizing:border-box;background:none;border:none;border-bottom:1px dashed var(--border2);outline:none;font-family:var(--sans);font-size:13px;color:var(--text2);padding:4px 2px;caret-color:var(--accent);">
+        <button class="ts-icon" style="font-family:var(--mono);font-size:10px;color:var(--text3);" onclick="addDividerInline('${s.id}')" title="구분선 추가">― 구분선</button>
       </div>
     </div>`;
   }).join('');
@@ -6912,7 +6934,9 @@ function renderWorkSteps(){
   if(window._workStepTimer) clearInterval(window._workStepTimer);
   if(steps.some(s=>s.step_date===toDateStr(new Date()))){
     window._workStepTimer=setInterval(()=>{
-      if(document.getElementById('view-work')?.classList.contains('active')) renderWorkSteps();
+      if(document.getElementById('view-work')?.classList.contains('active')){
+        if(!document.getElementById('workStepList')?.contains(document.activeElement)&&!tsDrag) renderWorkSteps();
+      }
       else clearInterval(window._workStepTimer);
     },30000);
   }
@@ -6920,6 +6944,77 @@ function renderWorkSteps(){
 
 const WS_START=450,WS_END=990,WS_L1=720,WS_L2=780;
 function wsFmt(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+function wsMin(t){const[h,m]=t.slice(0,5).split(':').map(Number);return h*60+m;}
+function msOptions(sel){
+  let o='<option value="">MS 없음</option>';
+  wGoals.forEach(g=>{
+    const ms=wMilestones.filter(m=>m.goal_id===g.id);if(!ms.length)return;
+    const core=wCores.find(c=>c.id===g.core_id);
+    o+=`<optgroup label="${core?core.title+' › ':''}${g.title}">`+ms.map(m=>`<option value="${m.id}"${m.id===sel?' selected':''}>${m.title}</option>`).join('')+'</optgroup>';
+  });
+  return o;
+}
+async function saveStepChecklist(s){
+  renderWorkSteps();
+  const {error}=await sb.from('slit_work_steps').update({checklist:s.checklist}).eq('id',s.id);
+  if(error)showToast('저장 실패: '+error.message);
+}
+function setCheckDurInline(sid,i,v){
+  const s=wSteps.find(x=>x.id===sid);if(!s)return;
+  s.checklist[i].duration_minutes=parseInt(v)||null;
+  saveStepChecklist(s);
+}
+function setCheckMsInline(sid,i,mid){
+  const s=wSteps.find(x=>x.id===sid);if(!s)return;
+  s.checklist[i].milestone_id=mid||null;
+  saveStepChecklist(s);
+}
+function removeCheckInline(sid,i){
+  const s=wSteps.find(x=>x.id===sid);if(!s)return;
+  const c=s.checklist[i];
+  if(!c._divider&&!confirm(`'${c.text}' 항목을 삭제할까요?`))return;
+  s.checklist.splice(i,1);
+  saveStepChecklist(s);
+}
+function addDividerInline(sid){
+  const s=wSteps.find(x=>x.id===sid);if(!s)return;
+  s.checklist=[...(s.checklist||[]),{_divider:true}];
+  saveStepChecklist(s);
+}
+async function moveCheckToDate(sid,i,date){
+  const s=wSteps.find(x=>x.id===sid);if(!s||!date||date===s.step_date)return;
+  const item={...s.checklist[i],done:false};
+  delete item.due_date;
+  const target=wSteps.find(x=>x.step_date===date&&x.id!==sid);
+  if(target){
+    const list=[...(target.checklist||[]),item];
+    const {error}=await sb.from('slit_work_steps').update({checklist:list}).eq('id',target.id);
+    if(error){showToast('이동 실패: '+error.message);return;}
+    target.checklist=list;
+  }else{
+    const {data,error}=await sb.from('slit_work_steps').insert({step_date:date,start_time:'07:30',end_time:'16:30',checklist:[item]}).select().single();
+    if(error){showToast('이동 실패: '+error.message);return;}
+    wSteps.push(data);
+  }
+  s.checklist.splice(i,1);
+  await saveStepChecklist(s);
+  showToast(`${date.slice(5).replace('-','/')}로 옮겼어요`);
+}
+async function saveLunchTime(sid,which,val){
+  const s=wSteps.find(x=>x.id===sid);if(!s||!/^\d{2}:\d{2}/.test(val))return;
+  const oldS=s.lunch_start?wsMin(s.lunch_start):WS_L1,oldE=s.lunch_end?wsMin(s.lunch_end):WS_L2;
+  const v=wsMin(val);
+  let patch;
+  if(which==='start') patch={lunch_start:wsFmt(v),lunch_end:wsFmt(Math.min(v+(oldE-oldS),1439))};
+  else{
+    if(v<=oldS){showToast('점심 끝 시간은 시작보다 늦어야 해요');renderWorkSteps();return;}
+    patch={lunch_start:wsFmt(oldS),lunch_end:wsFmt(v)};
+  }
+  Object.assign(s,patch);
+  renderWorkSteps();
+  const {error}=await sb.from('slit_work_steps').update(patch).eq('id',sid);
+  if(error)showToast('점심시간 저장 실패: '+error.message);
+}
 
 function calcDur(st,et){
   const[sh,sm]=st.split(':').map(Number);
