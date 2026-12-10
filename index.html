@@ -943,6 +943,11 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 .ts-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;}
 .ts-block{background:var(--surface2);border-left:3px solid var(--accent);border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;}
 .ts-block.done{opacity:.55;}
+.ts-block.ts-dragging{opacity:.35;}
+.ts-block.ts-over-top{box-shadow:0 -2px 0 0 var(--accent);}
+.ts-block.ts-over-bot{box-shadow:0 2px 0 0 var(--accent);}
+.ts-handle{cursor:grab;font-size:12px;color:var(--text3);padding:0 2px;user-select:none;}
+.ts-handle:active{cursor:grabbing;}
 .ts-block.live{box-shadow:0 0 0 1.5px var(--accent);}
 .ts-time{font-family:var(--mono);font-size:10px;color:var(--text3);display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;}
 .ts-dur{color:var(--text3);opacity:.7;}
@@ -6860,8 +6865,8 @@ function renderWorkSteps(){
       }else{en=cur+d;label=`${wsFmt(st)}–${wsFmt(en)}`;}
       cur=en;
       const live=isToday&&!c.done&&nowMin>=st&&nowMin<en;
-      blocks.push(`<div class="ts-block${c.done?' done':''}${live?' live':''}" style="min-height:${Math.max(44,Math.round(d*1.1))}px;border-left-color:${col.main};">
-        <div class="ts-time" style="${en>WS_END?'color:#c0392b;':''}">${label}<span class="ts-dur">${c.duration_minutes?d+'분':'30분(기본)'}</span>${live?'<span class="ts-live">진행 중</span>':''}</div>
+      blocks.push(`<div class="ts-block${c.done?' done':''}${live?' live':''}" style="min-height:${Math.max(44,Math.round(d*1.1))}px;border-left-color:${col.main};" ondragstart="tsDragStart(event,'${s.id}',${i})" ondragover="tsDragOver(event)" ondrop="tsDrop(event,'${s.id}',${i})" ondragend="tsDragEnd(event)">
+        <div class="ts-time" style="${en>WS_END?'color:#c0392b;':''}"><span class="ts-handle" title="드래그해서 순서 변경" onmousedown="this.closest('.ts-block').draggable=true" onmouseup="this.closest('.ts-block').draggable=false" onclick="event.stopPropagation();">⠿</span>${label}<span class="ts-dur">${c.duration_minutes?d+'분':'30분(기본)'}</span>${live?'<span class="ts-live">진행 중</span>':''}</div>
         <div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
           <div style="display:flex;align-items:center;gap:6px;">
             <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
@@ -6927,6 +6932,46 @@ async function autoCreateWorkStep(){
   if(el) el.innerHTML='';
   const {data}=await sb.from('slit_work_steps').insert({step_date:wStepDate,start_time:'07:30',end_time:'16:30',checklist:[]}).select().single();
   if(data){wSteps.push(data);renderWorkSteps();}
+}
+
+let tsDrag=null;
+function tsClearOver(){document.querySelectorAll('.ts-over-top,.ts-over-bot').forEach(x=>x.classList.remove('ts-over-top','ts-over-bot'));}
+function tsDragStart(e,sid,i){
+  e.stopPropagation();
+  tsDrag={sid,i};wDragType=null;wDragId=null;
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain','');
+  const b=e.currentTarget;setTimeout(()=>b.classList.add('ts-dragging'),0);
+}
+function tsDragOver(e){
+  if(!tsDrag)return;
+  e.preventDefault();e.stopPropagation();
+  const b=e.currentTarget,r=b.getBoundingClientRect();
+  tsClearOver();
+  b.classList.add(e.clientY>r.top+r.height/2?'ts-over-bot':'ts-over-top');
+}
+async function tsDrop(e,sid,i){
+  if(!tsDrag)return;
+  e.preventDefault();e.stopPropagation();
+  const after=e.currentTarget.classList.contains('ts-over-bot');
+  const from=tsDrag.i,fromSid=tsDrag.sid;
+  tsDrag=null;tsClearOver();
+  if(fromSid!==sid)return;
+  const s=wSteps.find(x=>x.id===sid);if(!s)return;
+  let to=i+(after?1:0);
+  if(from<to)to--;
+  if(to===from){renderWorkSteps();return;}
+  const arr=[...s.checklist];
+  arr.splice(to,0,arr.splice(from,1)[0]);
+  s.checklist=arr;
+  renderWorkSteps();
+  const {error}=await sb.from('slit_work_steps').update({checklist:arr}).eq('id',sid);
+  if(error)showToast('순서 저장 실패: '+error.message);
+}
+function tsDragEnd(e){
+  e.currentTarget.draggable=false;
+  e.currentTarget.classList.remove('ts-dragging');
+  tsDrag=null;tsClearOver();
 }
 
 async function saveLunchNote(stepId,val){
