@@ -940,23 +940,34 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 .step-check-box.done::after{content:"";display:block;width:4px;height:8px;border:2px solid white;border-top:none;border-left:none;transform:rotate(45deg) translate(-1px,-1px);}
 .step-check-label{font-size:12px;color:var(--text2);}
 .step-check-label.done{text-decoration:line-through;color:var(--text3);}
-.ts-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;}
-.ts-block{background:var(--surface2);border-left:3px solid var(--accent);border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;}
-.ts-block.done{opacity:.55;}
+.ts-list{display:flex;flex-direction:column;gap:5px;margin:10px 0 8px;}
+.ts-row{display:flex;gap:8px;align-items:stretch;}
+.ts-rail{width:34px;flex-shrink:0;font-family:var(--mono);font-size:10px;color:var(--text3);text-align:right;padding-top:9px;font-variant-numeric:tabular-nums;}
+.ts-row.live .ts-rail{color:var(--accent);font-weight:700;}
+.ts-block{--ic:var(--accent);flex:1;min-width:0;background:var(--surface2);border:1px solid transparent;border-left:4px solid var(--accent);border-radius:10px;padding:8px 10px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-sizing:border-box;box-shadow:0 1px 2px rgba(40,30,10,.05);transition:box-shadow .15s;}
+.ts-block:hover{box-shadow:0 2px 8px rgba(40,30,10,.08);}
+.ts-block .ts-title{flex:1;min-width:0;outline:none;font-size:13px;font-weight:600;color:var(--text);line-height:1.4;}
+.ts-block .ts-title.done{font-weight:500;}
+.ts-block.done{background:var(--surface2)!important;border-color:transparent!important;border-left-color:var(--border2)!important;box-shadow:none;opacity:.7;}
 .ts-block.ts-dragging{opacity:.35;}
-.ts-block.ts-over-top{box-shadow:0 -2px 0 0 var(--accent);}
-.ts-block.ts-over-bot{box-shadow:0 2px 0 0 var(--accent);}
-.ts-tools{margin-left:auto;display:flex;align-items:center;gap:4px;}
+.ts-block.ts-over-top{box-shadow:0 -3px 0 0 var(--ic);}
+.ts-block.ts-over-bot{box-shadow:0 3px 0 0 var(--ic);}
+.ts-meta{color:var(--ic)!important;opacity:.8;}
+.ts-meta .ts-blk-time,.ts-meta .ts-dur-input,.ts-meta .ts-dur,.ts-meta .ts-handle{color:inherit;}
+.ts-tools{margin-left:auto;display:flex;align-items:center;gap:4px;opacity:.35;transition:opacity .15s;}
+.ts-block:hover .ts-tools,.ts-tools:focus-within{opacity:1;}
+.ts-block .ts-icon{opacity:.35;}
+.ts-block:hover .ts-icon{opacity:.8;}
 .ts-ms{max-width:120px;font-family:var(--mono);font-size:10px;color:var(--text3);background:transparent;border:1px solid transparent;border-radius:6px;padding:1px 2px;cursor:pointer;}
 .ts-ms:hover,.ts-ms:focus{border-color:var(--border2);background:var(--surface);}
 .ts-icon{background:none;border:none;cursor:pointer;font-size:11px;padding:0 2px;line-height:1;opacity:.6;}
 .ts-icon:hover{opacity:1;}
 .ts-x{background:none;border:none;cursor:pointer;font-size:14px;color:var(--text3);padding:0 2px;line-height:1;}
 .ts-x:hover{color:#c0392b;}
-.ts-divider{display:flex;align-items:center;gap:6px;padding:2px 0;}
-.ts-dur-input{width:30px;font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed var(--border2);text-align:right;padding:0;-moz-appearance:textfield;}
+.ts-divider{display:flex;align-items:center;gap:6px;padding:2px 0 2px 42px;}
+.ts-dur-input{width:26px;font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed transparent;text-align:right;padding:0;-moz-appearance:textfield;}
 .ts-dur-input::-webkit-inner-spin-button,.ts-dur-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
-.ts-dur-input:focus{outline:none;border-bottom-color:var(--accent);}
+.ts-dur-input:hover,.ts-dur-input:focus{outline:none;border-bottom-color:currentColor;}
 .ts-lunch-time{font:inherit;color:inherit;background:transparent;border:none;border-bottom:1px solid transparent;padding:0;width:34px;text-align:center;cursor:text;}
 .ts-lunch-time:hover,.ts-lunch-time:focus{outline:none;border-bottom-color:#d9bf8c;}
 .ts-blk-time{font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed transparent;padding:0;width:34px;text-align:center;cursor:text;}
@@ -966,11 +977,10 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 .ts-day-time:focus{outline:none;border-bottom-color:var(--accent);}
 .ts-handle{cursor:grab;font-size:12px;color:var(--text3);padding:0 2px;user-select:none;}
 .ts-handle:active{cursor:grabbing;}
-.ts-block.live{box-shadow:0 0 0 1.5px var(--accent);}
 .ts-time{font-family:var(--mono);font-size:10px;color:var(--text3);display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;}
-.ts-dur{color:var(--text3);opacity:.7;}
-.ts-live{color:var(--accent);background:var(--accent-bg);padding:1px 6px;border-radius:8px;}
-.ts-lunch{display:flex;align-items:center;gap:10px;background:#faf6ee;border-radius:8px;padding:7px 10px;}
+.ts-dur{color:var(--text3);opacity:.8;display:inline-flex;align-items:center;gap:1px;}
+.ts-live{flex-shrink:0;font-family:var(--mono);font-size:9px;color:#fff;background:var(--ic);padding:2px 7px;border-radius:8px;}
+.ts-lunch{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:#faf6ee;border-radius:8px;padding:7px 10px;}
 .ts-lunch-tag{flex-shrink:0;font-size:10px;font-weight:700;letter-spacing:.04em;color:#a8782a;background:#f1e4c8;padding:2px 8px;border-radius:10px;}
 .ts-lunch-range{flex-shrink:0;display:inline-flex;align-items:center;gap:1px;font-family:var(--mono);font-size:10px;color:#a8782a;}
 .ts-lunch-input{flex:1;min-width:0;box-sizing:border-box;background:none;border:none;outline:none;font-family:var(--sans);font-size:12px;color:var(--text2);padding:2px 0;}
@@ -6873,11 +6883,11 @@ function renderWorkSteps(){
         remainHtml=`<span style="font-family:var(--mono);font-size:10px;color:var(--accent);background:var(--accent-bg);padding:2px 7px;border-radius:10px;flex-shrink:0;">종료까지 ${rem}분${freeLabel}</span>`;
       } else if(rem>-30) remainHtml=`<span style="font-family:var(--mono);font-size:10px;color:#c0392b;background:#fdf0ef;padding:2px 7px;border-radius:10px;flex-shrink:0;">시간 초과</span>`;
     }
-    const lunchBlock=()=>`<div class="ts-lunch">
+    const lunchBlock=()=>`<div class="ts-row"><div class="ts-rail">${wsFmt(L1)}</div><div class="ts-lunch">
       <span class="ts-lunch-tag">점심</span>
       <span class="ts-lunch-range"><input ${WS_TIN} class="ts-lunch-time" value="${wsFmt(L1)}" onchange="wsTimeIn(this,v=>saveLunchTime('${s.id}','start',v))">–<input ${WS_TIN} class="ts-lunch-time" value="${wsFmt(L2)}" onchange="wsTimeIn(this,v=>saveLunchTime('${s.id}','end',v))"></span>
       <input type="text" class="ts-lunch-input" value="${(s.lunch_note||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="뭐 먹었는지, 뭐 했는지" onclick="event.stopPropagation();" onblur="saveLunchNote('${s.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur();">
-    </div>`;
+    </div></div>`;
     let cur=DS,lunchDone=false;
     const blocks=[];
     checks.forEach((c,i)=>{
@@ -6893,8 +6903,20 @@ function renderWorkSteps(){
       const label=`${tIn(st,'start')}–${tIn(en,'end')}${pinned?`<button class="ts-pin" onclick="clearBlockPin('${s.id}',${i})" title="시작 고정 해제 (앞 블럭에 이어 붙이기)">📌</button>`:''}${split?`<span class="ts-dur">점심 제외</span>`:''}`;
       cur=en;
       const live=isToday&&!c.done&&nowMin>=st&&nowMin<en;
-      blocks.push(`<div class="ts-block${c.done?' done':''}${live?' live':''}" style="min-height:${Math.max(44,Math.round(d*1.1))}px;border-left-color:${col.main};" ondragstart="tsDragStart(event,'${s.id}',${i})" ondragover="tsDragOver(event)" ondrop="tsDrop(event,'${s.id}',${i})" ondragend="tsDragEnd(event)">
-        <div class="ts-time" style="${en>DE?'color:#c0392b;':''}"><span class="ts-handle" title="드래그해서 순서 변경" onmousedown="this.closest('.ts-block').draggable=true" onmouseup="this.closest('.ts-block').draggable=false" onclick="event.stopPropagation();">⠿</span>${label}<span class="ts-dur"><input type="number" class="ts-dur-input" min="5" max="600" step="5" value="${c.duration_minutes||''}" placeholder="30" onclick="event.stopPropagation();" onchange="setCheckDurInline('${s.id}',${i},this.value)" onkeydown="if(event.key==='Enter')this.blur();" title="소요시간(분), 비우면 30분">분</span>${live?'<span class="ts-live">진행 중</span>':''}
+      const ic=(()=>{const m=wMilestones.find(x=>x.id===c.milestone_id);const g=m&&wGoals.find(x=>x.id===m.goal_id);const co=g&&wCores.find(x=>x.id===g.core_id);return co?WORK_COLORS[co.color||'green']:col;})();
+      blocks.push(`<div class="ts-row${live?' live':''}"><div class="ts-rail">${wsFmt(st)}</div>
+      <div class="ts-block${c.done?' done':''}" style="min-height:${Math.max(40,Math.round(d*0.55))}px;background:${ic.bg};border-color:${ic.border}55;border-left-color:${ic.main};--ic:${ic.main};${live?`box-shadow:0 0 0 1.5px ${ic.main};`:''}" ondragstart="tsDragStart(event,'${s.id}',${i})" ondragover="tsDragOver(event)" ondrop="tsDrop(event,'${s.id}',${i})" ondragend="tsDragEnd(event)">
+        <div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
+            <span class="step-check-label ts-title ${c.done?'done':''}" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
+            ${live?'<span class="ts-live">진행 중</span>':''}
+            ${c.note?`<button onclick="event.stopPropagation();toggleCheckNoteExpand('${s.id}',${i})" id="cnbtn_${s.id}_${i}" style="background:none;border:none;cursor:pointer;font-size:10px;color:var(--ic);padding:0 2px;line-height:1;">∨ 펼치기</button>`:''}
+            <span class="ts-icon" onclick="event.stopPropagation();openCheckNote('${s.id}',${i})" title="노트 편집" style="${c.note?'opacity:1;':''}">📝</span>
+          </div>
+          ${c.note?`<div id="cn_${s.id}_${i}" ondragstart="event.stopPropagation()" style="display:none;margin-top:6px;margin-left:24px;font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap;background:rgba(255,255,255,.7);border-radius:8px;padding:8px 12px;user-select:text;-webkit-user-select:text;cursor:text;">${c.note}</div>`:''}
+        </div>
+        <div class="ts-time ts-meta" style="${en>DE?'color:#c0392b;':''}"><span class="ts-handle" title="드래그해서 순서 변경" onmousedown="this.closest('.ts-block').draggable=true" onmouseup="this.closest('.ts-block').draggable=false" onclick="event.stopPropagation();">⠿</span>${label}<span class="ts-dur">·<input type="number" class="ts-dur-input" min="5" max="600" step="5" value="${c.duration_minutes||''}" placeholder="30" onclick="event.stopPropagation();" onchange="setCheckDurInline('${s.id}',${i},this.value)" onkeydown="if(event.key==='Enter')this.blur();" title="소요시간(분), 비우면 30분">분</span>
           <span class="ts-tools">
             <select class="ts-ms" onchange="setCheckMsInline('${s.id}',${i},this.value)" title="Milestone 연결">${msOptions(c.milestone_id)}</select>
             <span style="position:relative;display:inline-flex;">
@@ -6903,18 +6925,7 @@ function renderWorkSteps(){
             </span>
             <button class="ts-x" onclick="removeCheckInline('${s.id}',${i})" title="항목 삭제">×</button>
           </span></div>
-        <div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
-            <span class="step-check-label ${c.done?'done':''}" style="flex:1;outline:none;min-width:0;" contenteditable="true" onclick="event.stopPropagation();" onblur="saveCheckEdit(event,'${s.id}',${i})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">${c.text}</span>
-            <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-              ${c.note?`<button onclick="event.stopPropagation();toggleCheckNoteExpand('${s.id}',${i})" id="cnbtn_${s.id}_${i}" style="background:none;border:none;cursor:pointer;font-size:10px;color:var(--accent);padding:0 2px;line-height:1;">∨ 펼치기</button>`:''}
-              <span onclick="event.stopPropagation();openCheckNote('${s.id}',${i})" title="노트 편집" style="cursor:pointer;font-size:12px;${c.note?'color:var(--accent);':'color:var(--text3);opacity:0.4;'}">📝</span>
-            </span>
-          </div>
-          ${c.note?`<div id="cn_${s.id}_${i}" ondragstart="event.stopPropagation()" style="display:none;margin-top:6px;margin-left:24px;font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap;background:var(--surface);border-radius:8px;padding:8px 12px;user-select:text;-webkit-user-select:text;cursor:text;">${c.note}</div>`:''}
-        </div>
-      </div>`);
+      </div></div>`);
       if(split){blocks.push(lunchBlock());lunchDone=true;}
     });
     if(!lunchDone) blocks.push(lunchBlock());
