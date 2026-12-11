@@ -957,12 +957,12 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 .ts-dur-input{width:30px;font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed var(--border2);text-align:right;padding:0;-moz-appearance:textfield;}
 .ts-dur-input::-webkit-inner-spin-button,.ts-dur-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
 .ts-dur-input:focus{outline:none;border-bottom-color:var(--accent);}
-.ts-lunch-time{font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed var(--border2);padding:0;width:62px;}
+.ts-lunch-time{font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed var(--border2);padding:0;width:34px;text-align:center;}
 .ts-lunch-time:focus{outline:none;border-bottom-color:var(--accent);}
-.ts-blk-time{font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed transparent;padding:0;width:58px;cursor:pointer;}
+.ts-blk-time{font-family:var(--mono);font-size:10px;color:var(--text2);background:transparent;border:none;border-bottom:1px dashed transparent;padding:0;width:34px;text-align:center;cursor:text;}
 .ts-blk-time:hover,.ts-blk-time:focus{outline:none;border-bottom-color:var(--accent);}
 .ts-pin{background:none;border:none;cursor:pointer;font-size:10px;padding:0 1px;line-height:1;}
-.ts-day-time{font:inherit;color:inherit;background:transparent;border:none;border-bottom:1px dashed var(--border2);padding:0;width:78px;}
+.ts-day-time{font:inherit;color:inherit;background:transparent;border:none;border-bottom:1px dashed var(--border2);padding:0;width:5ch;text-align:center;}
 .ts-day-time:focus{outline:none;border-bottom-color:var(--accent);}
 .ts-handle{cursor:grab;font-size:12px;color:var(--text3);padding:0 2px;user-select:none;}
 .ts-handle:active{cursor:grabbing;}
@@ -6871,7 +6871,7 @@ function renderWorkSteps(){
       } else if(rem>-30) remainHtml=`<span style="font-family:var(--mono);font-size:10px;color:#c0392b;background:#fdf0ef;padding:2px 7px;border-radius:10px;flex-shrink:0;">시간 초과</span>`;
     }
     const lunchBlock=()=>`<div class="ts-block ts-lunch">
-      <div class="ts-time"><input type="time" class="ts-lunch-time" value="${wsFmt(L1)}" step="300" onchange="saveLunchTime('${s.id}','start',this.value)">–<input type="time" class="ts-lunch-time" value="${wsFmt(L2)}" step="300" onchange="saveLunchTime('${s.id}','end',this.value)"><span class="ts-dur">점심 · ${L2-L1}분</span></div>
+      <div class="ts-time"><input ${WS_TIN} class="ts-lunch-time" value="${wsFmt(L1)}" onchange="wsTimeIn(this,v=>saveLunchTime('${s.id}','start',v))">–<input ${WS_TIN} class="ts-lunch-time" value="${wsFmt(L2)}" onchange="wsTimeIn(this,v=>saveLunchTime('${s.id}','end',v))"><span class="ts-dur">점심 · ${L2-L1}분</span></div>
       <input type="text" class="ts-lunch-input" value="${(s.lunch_note||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" placeholder="🍚 점심에 뭐 했나요?" onclick="event.stopPropagation();" onblur="saveLunchNote('${s.id}',this.value)" onkeydown="if(event.key==='Enter')this.blur();">
     </div>`;
     let cur=DS,lunchDone=false;
@@ -6885,7 +6885,7 @@ function renderWorkSteps(){
       let en,split=false;
       if(!lunchDone&&st<L1&&st+d>L1){en=st+d+(L2-L1);split=true;}
       else en=st+d;
-      const tIn=(v,w)=>`<input type="time" class="ts-blk-time" value="${wsFmt(v)}" step="300" onclick="event.stopPropagation();" onchange="setBlockTime('${s.id}',${i},'${w}',this.value,${st},${L1},${L2})">`;
+      const tIn=(v,w)=>`<input ${WS_TIN} class="ts-blk-time" value="${wsFmt(v)}" onclick="event.stopPropagation();" onchange="wsTimeIn(this,v=>setBlockTime('${s.id}',${i},'${w}',v,${st},${L1},${L2}))">`;
       const label=`${tIn(st,'start')}–${tIn(en,'end')}${pinned?`<button class="ts-pin" onclick="clearBlockPin('${s.id}',${i})" title="시작 고정 해제 (앞 블럭에 이어 붙이기)">📌</button>`:''}${split?`<span class="ts-dur">점심 제외</span>`:''}`;
       cur=en;
       const live=isToday&&!c.done&&nowMin>=st&&nowMin<en;
@@ -6917,7 +6917,7 @@ function renderWorkSteps(){
     return `<div class="step-card" style="border-left-color:${col.main};" draggable="true" data-step-id="${s.id}" ondragstart="wDragStart(event,'step','${s.id}')" ondragover="wDragOver(event,'step','${wStepDate}')" ondrop="wDrop(event,'step','${s.id}')">
       <div class="step-time-row">
         <span style="color:var(--text3);cursor:grab;font-size:14px;margin-right:4px;">⠿</span>
-        <span class="step-time-txt"><input type="time" class="ts-day-time" value="${wsFmt(DS)}" step="300" onchange="saveDayTime('${s.id}','start',this.value)" title="시작 시간"> – <input type="time" class="ts-day-time" value="${wsFmt(DE)}" step="300" onchange="saveDayTime('${s.id}','end',this.value)" title="종료 시간"></span>
+        <span class="step-time-txt"><input ${WS_TIN} class="ts-day-time" value="${wsFmt(DS)}" onchange="wsTimeIn(this,v=>saveDayTime('${s.id}','start',v))" title="시작 시간"> – <input ${WS_TIN} class="ts-day-time" value="${wsFmt(DE)}" onchange="wsTimeIn(this,v=>saveDayTime('${s.id}','end',v))" title="종료 시간"></span>
         ${remainHtml}
         <span onclick="openStepNote('${s.id}')" title="상세 노트" style="margin-left:auto;font-size:13px;cursor:pointer;${s.note?'color:var(--accent);':'color:var(--text3);opacity:0.5;'}">📝</span>
       </div>
@@ -6953,6 +6953,18 @@ function renderWorkSteps(){
 
 const WS_START=450,WS_END=990,WS_L1=720,WS_L2=780;
 function wsFmt(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+const WS_TIN='type="text" inputmode="numeric" maxlength="5" placeholder="00:00" onfocus="this.select()" onkeydown="if(event.key===\'Enter\')this.blur();"';
+function wsNormTime(v){
+  const m=String(v).trim().replace(/[^\d:]/g,'').match(/^(\d{1,2}):?(\d{2})$/);
+  if(!m||+m[1]>23||+m[2]>59)return '';
+  return m[1].padStart(2,'0')+':'+m[2];
+}
+function wsTimeIn(el,cb){
+  const v=wsNormTime(el.value);
+  if(!v){showToast('시간은 13:30처럼 24시간으로 입력해 주세요');el.value=el.defaultValue;return;}
+  el.value=v;
+  if(v!==el.defaultValue)cb(v);
+}
 function wsMin(t){const[h,m]=t.slice(0,5).split(':').map(Number);return h*60+m;}
 function msOptions(sel){
   let o='<option value="">MS 없음</option>';
