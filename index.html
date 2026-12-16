@@ -3321,7 +3321,7 @@ async function searchBooks(){
   resultsEl.style.display='block';
   resultsEl.innerHTML=`<div style="padding:14px;text-align:center;font-size:13px;color:var(--text3);">검색 중...</div>`;
   try{
-    const res=await fetch(`${SUPA_URL}/functions/v1/aladin-search?q=${encodeURIComponent(q)}`,{
+    const res=await fetch(`${SUPA_URL}/functions/v1/book-search?q=${encodeURIComponent(q)}`,{
       headers:{'apikey':SUPA_KEY,'Authorization':`Bearer ${SUPA_KEY}`}
     });
     const data=await res.json();
