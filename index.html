@@ -3234,21 +3234,21 @@ async function searchBooks(){
     const items=data?.item||[];
     if(!items.length){resultsEl.innerHTML=`<div style="padding:14px;text-align:center;font-size:13px;color:var(--text3);">결과가 없어요</div>`;return;}
     resultsEl.innerHTML=items.map((item,i)=>`
-      <div onclick="selectAladinBook(${i})" style="display:flex;gap:10px;padding:10px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.1s;" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+      <div onclick="selectBook(${i})" style="display:flex;gap:10px;padding:10px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.1s;" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
         ${item.cover?`<img src="${item.cover}" style="width:40px;height:56px;object-fit:cover;border-radius:3px;flex-shrink:0;" onerror="this.style.display='none'">`:'<div style="width:40px;height:56px;background:var(--surface2);border-radius:3px;flex-shrink:0;"></div>'}
         <div style="flex:1;min-width:0;">
           <div style="font-size:13px;font-weight:600;color:var(--text);line-height:1.3;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.title}</div>
           <div style="font-size:11px;color:var(--text3);">${item.author}</div>
         </div>
       </div>`).join('');
-    window._aladinItems=items;
+    window._bookItems=items;
   }catch(e){
     resultsEl.innerHTML=`<div style="padding:14px;text-align:center;font-size:13px;color:var(--text3);">검색 실패. 다시 시도해주세요.</div>`;
   }
 }
 
-function selectAladinBook(idx){
-  const item=window._aladinItems?.[idx];if(!item)return;
+function selectBook(idx){
+  const item=window._bookItems?.[idx];if(!item)return;
   document.getElementById('bookTitle').value=item.title||'';
   document.getElementById('bookAuthor').value=item.author||'';
   const cover=item.cover||'';
@@ -3378,7 +3378,10 @@ async function init() {
   startClock();
   loadWakeup();
   loadDday();
-  await loadAll(); await loadWaves(); await loadRoutines(); await loadVmv(); await loadWork(); await loadBeingExtras(); await loadLearn(); await loadPersonalPlans(); await loadWorkPlans(); await loadHappiness(); await loadSongsong(); await loadBooks(); await loadPortfolio(); await loadQReviews(); renderToday(); renderStats(); initMemo(); initVmvSublabels();
+  await Promise.allSettled([loadAll(),loadWaves(),loadRoutines(),loadVmv(),loadWork(),loadBeingExtras(),loadLearn(),loadPersonalPlans(),loadWorkPlans(),loadHappiness(),loadSongsong(),loadBooks(),loadPortfolio(),loadQReviews()]);
+  // 병렬로 받아서 다른 데이터에 기대는 화면은 다 받은 뒤 한 번 더 그림
+  [renderWork,renderPersonalPlans,renderWeekCal,renderWorkPlans,renderWorkWeekCal,renderLearnCalendar,renderQReview,renderToday,renderStats,initMemo,initVmvSublabels]
+    .forEach(f=>{try{f();}catch(e){console.error(e);}});
 }
 async function loadAll() {
   try {
@@ -6077,20 +6080,21 @@ async function moveMsInGoal(id, goalId, dir){
 
 async function loadWork(){
   try{
-    const[c,g,m,s]=await Promise.all([
+    const[c,g,m,s,t,p]=await Promise.all([
       sb.from('slit_work_cores').select('*').order('order_index'),
       sb.from('slit_work_goals').select('*').order('order_index'),
       sb.from('slit_work_milestones').select('*').order('goal_id').order('order_index'),
       sb.from('slit_work_steps').select('*').order('step_date').order('start_time'),
+      sb.from('slit_work_templates').select('*').order('created_at'),
+      sb.from('slit_pebbles').select('*').order('created_at'),
     ]);
     wCores=c.data||[];wGoals=g.data||[];wMilestones=m.data||[];wSteps=s.data||[];
-    // 템플릿: step에서 is_template=true인 것
-    try{const t=await sb.from('slit_work_templates').select('*').order('created_at');wTemplates=t.data||[];}catch(e){wTemplates=[];} // templates optional
+    wTemplates=t.data||[];pebbles=p.data||[];
   }catch(e){showToast('Work 데이터 로드 실패: '+e.message);}
   if(!wStepDate)wStepDate=toDateStr(new Date());
   renderWork();
   initWorkReview();
-  await loadPebbles();
+  renderPebbles();
 }
 
 // ── 돌멩이 ──
