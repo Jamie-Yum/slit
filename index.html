@@ -61,6 +61,20 @@
 .happiness-item-emoji{font-size:24px;flex-shrink:0;line-height:1;}
 .happiness-item-date{font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:4px;}
 .happiness-item-content{font-size:14px;color:var(--text);line-height:1.5;}
+.ssanx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:24px;}
+.ssanx-empty{font-size:13px;color:var(--text3);line-height:1.6;}
+.ssanx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;}
+.ssanx-stat{background:#f1f2f7;border-radius:10px;padding:9px 10px;min-width:0;}
+.ssanx-stat-label{font-family:var(--sans);font-size:10px;font-weight:700;color:#6b7590;letter-spacing:.04em;}
+.ssanx-stat-val{font-family:var(--mono);font-size:15px;font-weight:700;color:var(--text);margin-top:3px;font-variant-numeric:tabular-nums;}
+.ssanx-stat-sub{font-size:10px;color:var(--text3);margin-top:2px;line-height:1.35;}
+.ssanx-list{display:flex;flex-direction:column;}
+.ssanx-row{display:flex;gap:10px;align-items:baseline;padding:7px 2px;border-top:1px solid var(--border);cursor:pointer;}
+.ssanx-row:hover{background:var(--surface2);}
+.ssanx-date{flex-shrink:0;font-family:var(--mono);font-size:11px;color:#6b7590;width:52px;}
+.ssanx-note{flex:1;min-width:0;font-size:13px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ssanx-more{font-size:11px;color:var(--text3);padding-top:6px;border-top:1px solid var(--border);}
+.ssanx-dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#7c87a6;}
 .songsong-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:background 0.1s;}
 .songsong-item:hover{background:var(--surface2);}
 .songsong-item-top{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
@@ -1646,6 +1660,14 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
         </div>
         <!-- 달력 선택 상세 -->
         <div id="ssCalDetail" style="display:none;background:var(--accent-bg);border:1.5px solid var(--accent);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:20px;"></div>
+        <!-- 불안대화 -->
+        <div class="ssanx-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div class="section-title" style="margin:0;">🌧 불안대화</div>
+            <button class="btn btn-ghost btn-sm" onclick="openSsAnxModal()">+ 기록</button>
+          </div>
+          <div id="ssAnxSummary"></div>
+        </div>
         <!-- 함께한 날 -->
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div class="section-title" style="margin:0;">💑 함께한 날</div>
@@ -2318,15 +2340,17 @@ let songsongDraftItems=[];
 
 async function loadSongsong(){
   try{
-    const[r1,r2,r3]=await Promise.all([
+    const[r1,r2,r3,r4]=await Promise.all([
       sb.from('slit_songsong_logs').select('*').order('date',{ascending:false}).order('created_at',{ascending:false}),
       sb.from('slit_songsong_bucket').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true}),
-      sb.from('slit_songsong_recommend').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true})
+      sb.from('slit_songsong_recommend').select('*').order('order_index',{ascending:true}).order('created_at',{ascending:true}),
+      sb.from('slit_songsong_anxiety').select('*').order('date',{ascending:false})
     ]);
     songsongLogs=r1.data||[];
     songsongBucket=r2.data||[];
     songsongReco=r3.data||[];
-  }catch(e){songsongLogs=[];songsongBucket=[];songsongReco=[];}
+    songsongAnx=r4.data||[];
+  }catch(e){songsongLogs=[];songsongBucket=[];songsongReco=[];songsongAnx=[];}
 }
 
 let ssCalYear=new Date().getFullYear(), ssCalMonth=new Date().getMonth(), ssCalSelected=null;
@@ -2393,16 +2417,86 @@ function renderSongsongCal(){
     const dow=(startDay+d-1)%7;
     const dayColor=dow===0?'var(--accent)':dow===6?'var(--accent2,#e55)':'var(--text)';
     const locShort=log&&log.location?log.location.split(/[,，\s]/)[0].trim().slice(0,4):'';
-    cells+=`<div onclick="${log?`ssCalSelect('${dateStr}')`:''}" style="display:flex;flex-direction:column;align-items:center;padding:6px 2px 5px;cursor:${log?'pointer':'default'};background:${isSelected?'var(--accent-bg)':'none'};border-right:1px solid var(--border);border-bottom:1px solid var(--border);box-sizing:border-box;min-height:52px;">
+    const anx=songsongAnx.find(a=>a.date===dateStr);
+    const click=log?`ssCalSelect('${dateStr}')`:anx?`openSsAnxModal('${anx.id}')`:'';
+    cells+=`<div onclick="${click}" ${anx?'title="불안대화"':''} style="position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 2px 5px;cursor:${click?'pointer':'default'};background:${isSelected?'var(--accent-bg)':'none'};border-right:1px solid var(--border);border-bottom:1px solid var(--border);box-sizing:border-box;min-height:52px;">
       <span style="font-family:var(--mono);font-size:12px;color:${isToday?'#fff':log?'var(--accent)':dayColor};font-weight:${isToday||log?'700':'400'};background:${isToday?'var(--accent)':'none'};width:24px;height:24px;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${d}</span>
       ${locShort?`<span style="font-family:var(--sans);font-size:9px;color:var(--accent);font-weight:600;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;text-align:center;line-height:1.2;">${locShort}</span>`:`<span style="height:13px;display:block;"></span>`}
+      ${anx?`<span class="ssanx-dot"></span>`:''}
     </div>`;
   }
   grid.innerHTML=cells;
 }
 
+let songsongAnx=[],editSsAnxId=null;
+function ssDaysBetween(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);}
+function ssMD(d){return `${+d.slice(5,7)}/${+d.slice(8,10)} ${'일월화수목금토'.charAt(new Date(d+'T00:00:00').getDay())}`;}
+function renderSsAnx(){
+  const el=document.getElementById('ssAnxSummary');if(!el)return;
+  if(!songsongAnx.length){
+    el.innerHTML=`<div class="ssanx-empty">불안대화가 있었던 날을 기록해 두면, 얼마 만에 다시 오는지 주기를 알려드려요.</div>`;
+    return;
+  }
+  const dates=[...new Set(songsongAnx.map(a=>a.date))].sort();
+  const today=toDateStr(new Date());
+  const last=dates[dates.length-1];
+  const since=ssDaysBetween(last,today);
+  const gaps=dates.slice(1).map((d,i)=>ssDaysBetween(dates[i],d));
+  const avg=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null;
+  let next='',nextNote='';
+  if(gaps.length>=2){
+    const nd=new Date(last+'T00:00:00');nd.setDate(nd.getDate()+avg);
+    const ns=toDateStr(nd),left=ssDaysBetween(today,ns);
+    next=ssMD(ns);
+    nextNote=left>3?`${left}일 남음`:left>=0?'곧 그 시기예요. 마음 준비해 두기':'예상보다 조용히 지나가는 중';
+  }
+  const stat=(label,val,sub)=>`<div class="ssanx-stat"><div class="ssanx-stat-label">${label}</div><div class="ssanx-stat-val">${val}</div>${sub?`<div class="ssanx-stat-sub">${sub}</div>`:''}</div>`;
+  el.innerHTML=`
+    <div class="ssanx-stats">
+      ${stat('마지막',ssMD(last),since===0?'오늘':`${since}일 전`)}
+      ${stat('평균 간격',avg!==null?`${avg}일`:'—',gaps.length?`최근 ${gaps.slice(-4).join(' · ')}일`:'2번째 기록부터')}
+      ${stat('다음 예상',next||'—',next?nextNote:'3번째 기록부터')}
+    </div>
+    <div class="ssanx-list">${songsongAnx.slice(0,5).map(a=>`
+      <div class="ssanx-row" onclick="openSsAnxModal('${a.id}')">
+        <span class="ssanx-date">${ssMD(a.date)}</span>
+        <span class="ssanx-note">${a.note?a.note.replace(/</g,'&lt;').split('\n')[0]:'<span style="color:var(--text3);">메모 없음</span>'}</span>
+      </div>`).join('')}
+      ${songsongAnx.length>5?`<div class="ssanx-more">전체 ${songsongAnx.length}번 기록</div>`:''}
+    </div>`;
+}
+function openSsAnxModal(id){
+  editSsAnxId=id||null;
+  const a=id?songsongAnx.find(x=>x.id===id):null;
+  document.getElementById('ssAnxModalTitle').textContent=id?'불안대화 수정':'불안대화 기록';
+  document.getElementById('ssAnxDate').value=a?a.date:toDateStr(new Date());
+  document.getElementById('ssAnxNote').value=a?(a.note||''):'';
+  document.getElementById('ssAnxDeleteBtn').style.display=id?'':'none';
+  document.getElementById('ssAnxModal').classList.add('open');
+}
+async function saveSsAnx(){
+  const date=document.getElementById('ssAnxDate').value;
+  if(!date){showToast('날짜를 입력해주세요');return;}
+  const data={date,note:document.getElementById('ssAnxNote').value.trim()||null};
+  const res=editSsAnxId
+    ?await sb.from('slit_songsong_anxiety').update(data).eq('id',editSsAnxId)
+    :await sb.from('slit_songsong_anxiety').insert(data);
+  if(res.error){showToast('저장 실패: '+res.error.message);return;}
+  closeModal('ssAnxModal');
+  await loadSongsong();renderSongsong();
+  showToast('기록했어요');
+}
+async function deleteSsAnx(){
+  if(!editSsAnxId||!confirm('이 기록을 삭제할까요?'))return;
+  const res=await sb.from('slit_songsong_anxiety').delete().eq('id',editSsAnxId);
+  if(res.error){showToast('삭제 실패');return;}
+  closeModal('ssAnxModal');
+  await loadSongsong();renderSongsong();
+}
+
 function renderSongsong(){
   renderSongsongCal();
+  renderSsAnx();
   const el=document.getElementById('songsongList');
   if(el){
     if(!songsongLogs.length){
@@ -10535,6 +10629,27 @@ init();
       <div style="flex:1;"></div>
       <button class="btn btn-ghost" onclick="closeModal('songsongModal')">취소</button>
       <button class="btn btn-primary" onclick="saveSongsong()">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="work-modal-overlay" id="ssAnxModal">
+  <div class="work-modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="ssAnxModalTitle">불안대화 기록</div>
+    <div class="form-group">
+      <label class="form-label">날짜</label>
+      <input class="form-input" type="date" id="ssAnxDate">
+    </div>
+    <div class="form-group">
+      <label class="form-label">메모 <span style="font-weight:400;color:var(--text3);">(선택)</span></label>
+      <textarea class="form-input" id="ssAnxNote" placeholder="어떤 이야기였는지, 어떻게 풀렸는지, 나는 어땠는지" style="min-height:90px;resize:vertical;line-height:1.6;"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" id="ssAnxDeleteBtn" onclick="deleteSsAnx()" style="display:none;">삭제</button>
+      <div style="flex:1;"></div>
+      <button class="btn btn-ghost" onclick="closeModal('ssAnxModal')">취소</button>
+      <button class="btn btn-primary" onclick="saveSsAnx()">저장</button>
     </div>
   </div>
 </div>
