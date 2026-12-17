@@ -7033,6 +7033,7 @@ function renderWorkSteps(){
         <span class="step-time-txt"><input ${WS_TIN} class="ts-day-time" value="${wsFmt(DS)}" onchange="wsTimeIn(this,v=>saveDayTime('${s.id}','start',v))" title="시작 시간"> – <input ${WS_TIN} class="ts-day-time" value="${wsFmt(DE)}" onchange="wsTimeIn(this,v=>saveDayTime('${s.id}','end',v))" title="종료 시간"></span>
         ${remainHtml}
         <span onclick="openStepNote('${s.id}')" title="상세 노트" style="margin-left:auto;font-size:13px;cursor:pointer;${s.note?'color:var(--accent);':'color:var(--text3);opacity:0.5;'}">📝</span>
+        <button class="ts-x" onclick="deleteWorkStep('${s.id}')" title="이 카드 삭제" style="font-size:15px;">×</button>
       </div>
       <div class="step-tag-row">
         ${core?`<span class="step-tag t-core" style="background:${col.bg};color:${col.main};">${core.title}</span>`:''}
@@ -7187,11 +7188,18 @@ function calcDur(st,et){
   return Math.round((eh*60+em)-(sh*60+sm));
 }
 
+const _wsCreating=new Set();
 async function autoCreateWorkStep(){
+  const date=wStepDate;
+  if(_wsCreating.has(date))return;
+  _wsCreating.add(date);
   const el=document.getElementById('workStepList');
   if(el) el.innerHTML='';
-  const {data}=await sb.from('slit_work_steps').insert({step_date:wStepDate,start_time:'07:30',end_time:'16:30',checklist:[]}).select().single();
-  if(data){wSteps.push(data);renderWorkSteps();}
+  try{
+    const {data}=await sb.from('slit_work_steps').insert({step_date:date,start_time:'07:30',end_time:'16:30',checklist:[]}).select().single();
+    if(data&&!wSteps.some(s=>s.id===data.id)) wSteps.push(data);
+  }finally{_wsCreating.delete(date);}
+  if(wStepDate===date) renderWorkSteps();
 }
 
 let tsDrag=null;
