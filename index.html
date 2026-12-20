@@ -61,6 +61,22 @@
 .happiness-item-emoji{font-size:24px;flex-shrink:0;line-height:1;}
 .happiness-item-date{font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:4px;}
 .happiness-item-content{font-size:14px;color:var(--text);line-height:1.5;}
+.ss-search-wrap{position:sticky;top:0;z-index:5;background:var(--bg);padding:2px 0 10px;}
+.ss-search{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);font-family:var(--sans);font-size:14px;color:var(--text);outline:none;}
+.ss-search:focus{border-color:var(--accent);}
+#gardenSongsong.ss-searching>*:not(.ss-search-wrap):not(#ssSearchResults){display:none!important;}
+#ssSearchResults{display:none;}
+#gardenSongsong.ss-searching #ssSearchResults{display:block;}
+.ss-res-count{font-size:12px;color:var(--text3);margin:2px 2px 12px;}
+.ss-res-group{font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.04em;margin:16px 2px 6px;}
+.ss-res{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:11px 14px;margin-bottom:8px;cursor:pointer;}
+.ss-res:hover{background:var(--surface2);}
+.ss-res-top{display:flex;gap:8px;align-items:baseline;margin-bottom:4px;}
+.ss-res-date{font-family:var(--mono);font-size:11px;color:var(--text3);}
+.ss-res-loc{font-size:12px;font-weight:600;color:var(--accent);}
+.ss-res-line{font-size:13px;color:var(--text2);line-height:1.6;}
+.ss-res-tag{font-size:10px;font-weight:700;color:var(--accent);margin-right:5px;}
+.ss-res mark{background:#ffe58a;color:inherit;border-radius:2px;padding:0 1px;}
 .ssanx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:24px;}
 .ssanx-empty{font-size:13px;color:var(--text3);line-height:1.6;}
 .ssanx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;}
@@ -1640,6 +1656,10 @@ main { flex:1; padding:20px; max-width:640px; margin:0 auto; width:100%; }
 
       <!-- 송송 -->
       <div id="gardenSongsong" style="display:none;">
+        <div class="ss-search-wrap">
+          <input id="ssSearch" type="search" class="ss-search" placeholder="🔍 장소, 한 일, 대화, 불안대화, 버킷·추천 검색" oninput="renderSsSearch()" onkeydown="if(event.key==='Escape'){this.value='';renderSsSearch();}">
+        </div>
+        <div id="ssSearchResults"></div>
         <!-- 달력 -->
         <div id="songsongCalendar" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
@@ -2494,9 +2514,44 @@ async function deleteSsAnx(){
   await loadSongsong();renderSongsong();
 }
 
+function ssEsc(t){return String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function renderSsSearch(){
+  const wrap=document.getElementById('gardenSongsong'),out=document.getElementById('ssSearchResults');
+  const q=(document.getElementById('ssSearch')?.value||'').trim().toLowerCase();
+  if(!wrap||!out)return;
+  wrap.classList.toggle('ss-searching',!!q);
+  if(!q){out.innerHTML='';return;}
+  const words=q.split(/\s+/);
+  const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+  const hl=t=>ssEsc(t).replace(re,'<mark>$1</mark>');
+  const hit=(...f)=>{const s=f.filter(Boolean).join(' ').toLowerCase();return words.every(w=>s.includes(w));};
+  const lines=(t,tag)=>String(t||'').split('\n').filter(l=>l.trim()&&words.some(w=>l.toLowerCase().includes(w)))
+    .map(l=>`<div class="ss-res-line">${tag?`<span class="ss-res-tag">${tag}</span>`:''}${hl(l.trim())}</div>`).join('');
+  const dow=d=>d?'일월화수목금토'.charAt(new Date(d+'T00:00:00').getDay()):'';
+  const logs=songsongLogs.filter(s=>hit(s.date,s.end_date,s.location,s.content,s.conversation));
+  const anx=songsongAnx.filter(a=>hit(a.date,a.note));
+  const bucket=songsongBucket.filter(b=>hit(b.title));
+  const reco=songsongReco.filter(r=>hit(r.title));
+  const total=logs.length+anx.length+bucket.length+reco.length;
+  let h=`<div class="ss-res-count">'${ssEsc(q)}' 검색 결과 ${total}건</div>`;
+  if(logs.length) h+=`<div class="ss-res-group">💑 함께한 날 ${logs.length}</div>`+logs.map(s=>{
+    const body=lines(s.content)+lines(s.conversation,'💬');
+    return `<div class="ss-res" onclick="openSongsongModal('${s.id}')">
+      <div class="ss-res-top"><span class="ss-res-date">${s.date} ${dow(s.date)}${s.end_date&&s.end_date!==s.date?` ~ ${s.end_date}`:''}</span>${s.location?`<span class="ss-res-loc">${hl(s.location)}</span>`:''}</div>
+      ${body||`<div class="ss-res-line">${ssEsc((s.content||'').split('\n')[0])}</div>`}</div>`;}).join('');
+  if(anx.length) h+=`<div class="ss-res-group">🌧 불안대화 ${anx.length}</div>`+anx.map(a=>`<div class="ss-res" onclick="openSsAnxModal('${a.id}')">
+      <div class="ss-res-top"><span class="ss-res-date">${a.date} ${dow(a.date)}</span></div>
+      ${lines(a.note)||`<div class="ss-res-line">${ssEsc(a.note||'메모 없음')}</div>`}</div>`).join('');
+  if(bucket.length) h+=`<div class="ss-res-group">🪣 버킷리스트 ${bucket.length}</div>`+bucket.map(b=>`<div class="ss-res" onclick="openSongsongBucketModal('${b.id}')"><div class="ss-res-line">${b.done?'✅ ':''}${hl(b.title)}</div></div>`).join('');
+  if(reco.length) h+=`<div class="ss-res-group">⭐ 송송이 추천 ${reco.length}</div>`+reco.map(r=>`<div class="ss-res" onclick="openSongsongRecoModal('${r.id}')"><div class="ss-res-line">${r.done?'✅ ':''}${hl(r.title)}</div></div>`).join('');
+  if(!total) h+=`<div class="empty"><div class="empty-text">찾는 내용이 없어요</div></div>`;
+  out.innerHTML=h;
+}
+
 function renderSongsong(){
   renderSongsongCal();
   renderSsAnx();
+  renderSsSearch();
   const el=document.getElementById('songsongList');
   if(el){
     if(!songsongLogs.length){
