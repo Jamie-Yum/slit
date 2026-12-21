@@ -7058,7 +7058,7 @@ function renderWorkSteps(){
       const live=isToday&&!c.done&&nowMin>=st&&nowMin<en;
       const ic=(()=>{const m=wMilestones.find(x=>x.id===c.milestone_id);const g=m&&wGoals.find(x=>x.id===m.goal_id);const co=g&&wCores.find(x=>x.id===g.core_id);return co?WORK_COLORS[co.color||'green']:col;})();
       blocks.push(`<div class="ts-row${live?' live':''}"><div class="ts-rail">${wsFmt(st)}</div>
-      <div class="ts-block${c.done?' done':''}" style="min-height:${Math.max(40,Math.round(d*0.55))}px;background:${ic.bg};border-color:${ic.border}55;border-left-color:${ic.main};--ic:${ic.main};${live?`box-shadow:0 0 0 1.5px ${ic.main};`:''}" ondragstart="tsDragStart(event,'${s.id}',${i})" ondragover="tsDragOver(event)" ondrop="tsDrop(event,'${s.id}',${i})" ondragend="tsDragEnd(event)">
+      <div class="ts-block${c.done?' done':''}" style="min-height:${Math.min(64,Math.max(40,Math.round(40+(d-30)*0.2)))}px;background:${ic.bg};border-color:${ic.border}55;border-left-color:${ic.main};--ic:${ic.main};${live?`box-shadow:0 0 0 1.5px ${ic.main};`:''}" ondragstart="tsDragStart(event,'${s.id}',${i})" ondragover="tsDragOver(event)" ondrop="tsDrop(event,'${s.id}',${i})" ondragend="tsDragEnd(event)">
         <div class="step-check-item" style="flex-direction:column;align-items:stretch;gap:0;">
           <div style="display:flex;align-items:center;gap:7px;">
             <button class="step-check-box ${c.done?'done':''}" onclick="event.stopPropagation();toggleWorkCheck('${s.id}',${i})"></button>
