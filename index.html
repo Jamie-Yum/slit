@@ -77,6 +77,10 @@
 .ss-res-line{font-size:13px;color:var(--text2);line-height:1.6;}
 .ss-res-tag{font-size:10px;font-weight:700;color:var(--accent);margin-right:5px;}
 .ss-res mark{background:#ffe58a;color:inherit;border-radius:2px;padding:0 1px;}
+.sx-searching>*:not(.ss-search-wrap):not(.sx-results){display:none!important;}
+.sx-results{display:none;}
+.sx-searching>.sx-results{display:block;}
+.ss-res-sub{font-size:11px;color:var(--text3);margin-left:auto;flex-shrink:0;}
 .ssanx-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:24px;}
 .ssanx-empty{font-size:13px;color:var(--text3);line-height:1.6;}
 .ssanx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;}
@@ -2548,6 +2552,102 @@ function renderSsSearch(){
   out.innerHTML=h;
 }
 
+// ── 탭 공통 검색 ──
+const SX_CFG={
+  stats:{root:'view-stats',ph:'🔍 슬릿 제목·할 일·사람·장소·회고·메모 검색',build:sxStats},
+  work:{root:'view-work',ph:'🔍 Daily Step 항목·노트·점심, 마일스톤, 업무 메모 검색',build:sxWork},
+  learn:{root:'view-learn',ph:'🔍 책 제목·저자·메모, 학습·강좌 검색',build:sxLearn},
+  people:{root:'gardenPeople',ph:'🔍 사람·그룹 이름 검색 (함께한 슬릿까지)',build:sxPeople},
+  money:{root:'gardenMoney',ph:'🔍 기관·분류·내용·메모·금액 검색',build:sxMoney}
+};
+function sxInit(){
+  Object.entries(SX_CFG).forEach(([k,c])=>{
+    const root=document.getElementById(c.root);if(!root||root.querySelector(':scope>.ss-search-wrap'))return;
+    root.insertAdjacentHTML('afterbegin',`<div class="ss-search-wrap"><input type="search" class="ss-search" id="sx_${k}" placeholder="${c.ph}" oninput="sxRun('${k}')" onkeydown="if(event.key==='Escape'){this.value='';sxRun('${k}');}"></div><div class="sx-results" id="sxr_${k}"></div>`);
+  });
+}
+function sxRun(k){
+  const c=SX_CFG[k],root=document.getElementById(c.root),out=document.getElementById('sxr_'+k);
+  const q=(document.getElementById('sx_'+k)?.value||'').trim().toLowerCase();
+  root.classList.toggle('sx-searching',!!q);
+  if(!q){out.innerHTML='';return;}
+  const words=q.split(/\s+/);
+  const re=new RegExp('('+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
+  const S={
+    hit:(...f)=>{const s=f.flat().filter(x=>x!=null&&x!=='').join(' ').toLowerCase();return words.every(w=>s.includes(w));},
+    hl:t=>ssEsc(t).replace(re,'<mark>$1</mark>'),
+    lines:(t,tag)=>String(t||'').split('\n').filter(l=>l.trim()&&words.some(w=>l.toLowerCase().includes(w)))
+      .map(l=>`<div class="ss-res-line">${tag?`<span class="ss-res-tag">${tag}</span>`:''}${S.hl(l.trim())}</div>`).join(''),
+    date:d=>{if(!d)return '';const s=String(d).slice(0,10);return s.length<10?s:`${s} ${'일월화수목금토'.charAt(new Date(s+'T00:00:00').getDay())}`;}
+  };
+  let groups=[];try{groups=c.build(S);}catch(e){console.error(e);}
+  const total=groups.reduce((a,g)=>a+g.items.length,0);
+  out.innerHTML=`<div class="ss-res-count">'${ssEsc(q)}' 검색 결과 ${total}건</div>`+
+    groups.filter(g=>g.items.length).map(g=>`<div class="ss-res-group">${g.title} ${g.items.length}</div>`+
+      g.items.slice(0,50).map(it=>`<div class="ss-res" onclick="${it.go}">
+        <div class="ss-res-top">${it.date?`<span class="ss-res-date">${it.date}</span>`:''}${it.head?`<span class="ss-res-loc">${it.head}</span>`:''}${it.sub?`<span class="ss-res-sub">${it.sub}</span>`:''}</div>
+        ${it.body||''}</div>`).join('')+(g.items.length>50?`<div class="ss-res-count">… 외 ${g.items.length-50}건</div>`:'')).join('')+
+    (total?'':`<div class="empty"><div class="empty-text">찾는 내용이 없어요</div></div>`);
+}
+function sxStats(S){
+  const pn=id=>(pMap[id]||[]).map(p=>people.find(x=>x.id===p)?.name).filter(Boolean);
+  const sl=slits.filter(s=>S.hit(s.title,s.situation_label,s.origin,s.destination,s.reflection,(tMap[s.id]||[]).map(t=>t.title),pn(s.id)))
+    .sort((a,b)=>String(b.start_time).localeCompare(a.start_time)).map(s=>{
+      const tasks=(tMap[s.id]||[]).filter(t=>S.hit(t.title)).map(t=>`<div class="ss-res-line"><span class="ss-res-tag">${t.done?'✓':'○'}</span>${S.hl(t.title)}</div>`).join('');
+      const ps=pn(s.id);
+      return {date:S.date(s.start_time),head:S.hl(s.title||s.situation_label||'슬릿'),sub:ps.length?S.hl(ps.join(', ')):'',go:`openDetail('${s.id}')`,
+        body:tasks+S.lines([s.origin,s.destination].filter(Boolean).join(' → '),'📍')+S.lines(s.reflection,'회고')};
+    });
+  const me=memos.filter(m=>S.hit(m.type,m.content)).map(m=>({date:S.date(m.created_at),head:ssEsc(m.type||''),go:`openMemoViewModal('${m.id}')`,
+    body:S.lines(m.content)||`<div class="ss-res-line">${ssEsc((m.content||'').split('\n')[0])}</div>`}));
+  return [{title:'⏳ 슬릿',items:sl},{title:'📝 메모',items:me}];
+}
+function sxClear(k){const i=document.getElementById('sx_'+k);if(i){i.value='';sxRun(k);}}
+function sxGoStep(date){
+  const b=document.getElementById('workModeOverview');if(b&&wWorkMode!=='overview')switchWorkMode('overview',b);
+  sxClear('work');
+  wStepDate=date;renderWorkStepDate();renderWorkSteps();
+  setTimeout(()=>document.getElementById('workStepList')?.scrollIntoView({behavior:'smooth',block:'start'}),50);
+}
+function sxWork(S){
+  const msT=id=>wMilestones.find(m=>m.id===id)?.title;
+  const st=wSteps.filter(s=>S.hit(s.title,s.note,s.lunch_note,(s.checklist||[]).map(c=>[c.text,c.note,msT(c.milestone_id)])))
+    .sort((a,b)=>b.step_date.localeCompare(a.step_date)).map(s=>{
+      const items=(s.checklist||[]).filter(c=>!c._divider&&S.hit(c.text,c.note,msT(c.milestone_id)))
+        .map(c=>`<div class="ss-res-line"><span class="ss-res-tag">${c.done?'✓':'○'}</span>${S.hl(c.text||'')}${c.duration_minutes?` <span style="color:var(--text3);font-size:11px;">${c.duration_minutes}분</span>`:''}</div>${S.lines(c.note,'노트')}`).join('');
+      return {date:S.date(s.step_date),go:`sxGoStep('${s.step_date}')`,body:items+S.lines(s.note,'노트')+S.lines(s.lunch_note,'점심')};
+    });
+  const ms=wMilestones.filter(m=>S.hit(m.title)).map(m=>({date:m.due_date?S.date(m.due_date):'',head:S.hl(m.title),sub:ssEsc(wGoals.find(g=>g.id===m.goal_id)?.title||''),go:`openEditWorkMs('${m.id}')`}));
+  const gs=[...wCores.filter(c=>S.hit(c.title)).map(c=>({head:S.hl(c.title),sub:'Core',go:`openEditWorkCore('${c.id}')`})),
+    ...wGoals.filter(g=>S.hit(g.title)).map(g=>({head:S.hl(g.title),sub:'Goal',go:`openEditWorkGoal('${g.id}')`}))];
+  const mm=wMemos.filter(m=>S.hit(m.title,m.content)).map(m=>({date:S.date(m.updated_at||m.created_at),head:S.hl(m.title||'제목 없음'),go:`openWorkMemoView('${m.id}')`,body:S.lines(m.content)}));
+  return [{title:'📋 Daily Step',items:st},{title:'🏁 Milestone',items:ms},{title:'🎯 Core · Goal',items:gs},{title:'🗒 업무 메모',items:mm}];
+}
+function sxLearn(S){
+  const ST={reading:'읽는 중',done:'완독',want:'읽고 싶은'};
+  const bk=books.filter(b=>S.hit(b.title,b.author,b.memo)).map(b=>({date:b.start_date?S.date(b.start_date):'',head:S.hl(b.title),sub:S.hl(b.author||'')+(ST[b.status]?` · ${ST[b.status]}`:''),go:`openBookModal('${b.id}')`,body:S.lines(b.memo)}));
+  const subj=learnSubjects.filter(s=>S.hit(s.title,s.description)).map(s=>({head:S.hl(s.title),go:`sxClear('learn');openLearnDetail('${s.id}')`,body:S.lines(s.description)}));
+  const co=learnCourses.filter(c=>S.hit(c.title)).map(c=>({date:c.start_date?S.date(c.start_date):'',head:S.hl(c.title),sub:ssEsc(learnSubjects.find(s=>s.id===c.subject_id)?.title||''),go:`sxClear('learn');openLearnDetail('${c.subject_id}')`}));
+  return [{title:'📚 책',items:bk},{title:'🧭 학습',items:subj},{title:'🎓 강좌',items:co}];
+}
+function sxPeople(S){
+  const out=[];
+  people.filter(p=>S.hit(p.name)).forEach(p=>{
+    const ss=slits.filter(s=>(pMap[s.id]||[]).includes(p.id)).sort((a,b)=>String(b.start_time).localeCompare(a.start_time));
+    out.push({title:`${p.type==='group'?'👥':'👤'} ${ssEsc(p.name)}`,items:ss.map(s=>({date:S.date(s.start_time),head:ssEsc(s.title||s.situation_label||'슬릿'),go:`openDetail('${s.id}')`}))});
+    if(!ss.length) out[out.length-1].items=[{head:'함께한 슬릿이 아직 없어요',go:''}];
+  });
+  return out;
+}
+function sxMoney(S){
+  const won=n=>n==null?'':Number(n).toLocaleString('ko-KR')+'원';
+  const it=moneyRecords.filter(r=>S.hit(r.institution,r.category,r.detail,r.memo,String(r.amount??''),won(r.amount)))
+    .sort((a,b)=>String(b.record_date).localeCompare(a.record_date)).map(r=>({date:S.date(r.record_date),head:S.hl([r.institution,r.category].filter(Boolean).join(' · ')),
+      sub:`<span style="color:${r.type==='income'?'var(--accent)':'#c0392b'};">${r.type==='income'?'+':'−'}${won(r.amount)}</span>`,go:`openMoneyModal('${r.id}')`,
+      body:S.lines(r.detail)+S.lines(r.memo,'메모')}));
+  return [{title:'💰 금융 기록',items:it}];
+}
+
 function renderSongsong(){
   renderSongsongCal();
   renderSsAnx();
@@ -3529,7 +3629,7 @@ async function init() {
   loadDday();
   await Promise.allSettled([loadAll(),loadWaves(),loadRoutines(),loadVmv(),loadWork(),loadBeingExtras(),loadLearn(),loadPersonalPlans(),loadWorkPlans(),loadHappiness(),loadSongsong(),loadBooks(),loadPortfolio(),loadQReviews()]);
   // 병렬로 받아서 다른 데이터에 기대는 화면은 다 받은 뒤 한 번 더 그림
-  [renderWork,renderPersonalPlans,renderWeekCal,renderWorkPlans,renderWorkWeekCal,renderLearnCalendar,renderQReview,renderToday,renderStats,initMemo,initVmvSublabels]
+  [renderWork,renderPersonalPlans,renderWeekCal,renderWorkPlans,renderWorkWeekCal,renderLearnCalendar,renderQReview,renderToday,renderStats,initMemo,initVmvSublabels,sxInit]
     .forEach(f=>{try{f();}catch(e){console.error(e);}});
 }
 async function loadAll() {
